@@ -1089,6 +1089,111 @@
       text-decoration: none;
     }
 
+    /* Dedicated Beamer Tab & 2-Tab Split Controls */
+    .beamer-wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .beamer-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .beamer-grid.has-leaderboard {
+      grid-template-columns: minmax(0, 1.75fr) minmax(280px, 0.9fr);
+    }
+
+    @media (max-width: 920px) {
+      .beamer-grid.has-leaderboard {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .beamer-join-card {
+      text-align: center;
+      padding: clamp(2rem, 4vw, 3.25rem) clamp(1.5rem, 3vw, 2.5rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .beamer-join-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(2.75rem, 7vw, 5.25rem);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 0.45em 0.9em;
+      line-height: 1.1;
+    }
+
+    .beamer-join-count {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .beamer-status-note {
+      padding: 0.95rem 1.2rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 1.02rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .view-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 6px;
+      padding: 0.22rem 0.55rem;
+    }
+
+    .view-tag.is-private {
+      color: #92400E;
+      background: #FEF3C7;
+    }
+
+    .teacher-split-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding: 0.7rem 1rem;
+      margin-bottom: 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+
+    .mod-inline-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      margin-bottom: 0.7rem;
+    }
+
     /* Voting Options (Student) */
     .vote-grid {
       display: grid;
@@ -2806,6 +2911,9 @@
 
         // UI State
         beamerMode: false,
+        beamerJustOpened: false,
+        beamerFormCode: "",
+        beamerFormError: "",
         modal: null, // null | "privacy" | "glossary" | "history" | "delete"
         deleteConfirmInput: "",
         deleteError: "",
@@ -2829,7 +2937,7 @@
         wheelRotationRad: 0,
         wheelSpinning: false,
 
-        // Dedicated moderation preview tab
+        // Moderation filter/search (inline in Lehrkraft-Tab & optional standalone tab)
         modFilter: "all", // "all" | "active" | "blocked"
         modSearch: "",
         modConfirmDeleteId: null,
@@ -2898,13 +3006,14 @@
 
           if (!snap || !snap.exists) {
             stopPolling();
-            clearStudentSession();
-            clearTeacherSession();
+            if (state.role === "student") clearStudentSession();
+            if (state.role === "teacher") clearTeacherSession();
             state.snapshot = null;
             state.view = "landing";
             state.role = null;
             state.roomCode = "";
             state.beamerMode = false;
+            state.beamerJustOpened = false;
             document.body.classList.remove("beamer-mode");
             toast("Dieser Raum wurde beendet und alle Daten gelöscht.", "ok");
             render(true);
@@ -3109,13 +3218,17 @@
           state.teacherPin = pin;
           state.snapshot = snap;
           state.view = "teacher";
+          state.beamerMode = false;
+          document.body.classList.remove("beamer-mode");
           state.composerOpen = true;
           state.continuingFromRoundId = null;
           state.wheelAnimatedSpinId = null;
+          state.beamerJustOpened = true;
           saveTeacherSession();
           startPolling();
           render(true);
-          toast(`Raum ${state.roomCode} wurde erstellt.`, "ok");
+          openInNewTab(buildBeamerUrl(state.roomCode));
+          toast(`Raum ${state.roomCode} erstellt – Beamer-Tab wird geöffnet.`, "ok");
         } catch (err) {
           state.teacherFormError = err.message || "Raum konnte nicht erstellt werden.";
           render(true);
@@ -3138,11 +3251,15 @@
           state.roomCode = code;
           state.teacherPin = pin;
           state.view = "teacher";
+          state.beamerMode = false;
+          document.body.classList.remove("beamer-mode");
           state.wheelAnimatedSpinId = null;
+          state.beamerJustOpened = true;
           saveTeacherSession();
           startPolling();
           render(true);
-          toast(`In Raum ${code} angemeldet.`, "ok");
+          openInNewTab(buildBeamerUrl(code));
+          toast(`In Raum ${code} angemeldet – Beamer-Tab wird geöffnet.`, "ok");
         } catch (err) {
           state.teacherFormError = err.message || "Anmeldung fehlgeschlagen.";
           render(true);
@@ -3262,6 +3379,37 @@
         url.searchParams.set("view", "moderation");
         if (roomCode) url.searchParams.set("room", roomCode);
         return url.toString();
+      }
+
+      function buildBeamerUrl(roomCode) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("view", "beamer");
+        if (roomCode) url.searchParams.set("room", roomCode);
+        else url.searchParams.delete("room");
+        return url.toString();
+      }
+
+      function buildTeacherUrl(roomCode) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("view", "teacher");
+        if (roomCode) url.searchParams.set("room", roomCode);
+        else url.searchParams.delete("room");
+        return url.toString();
+      }
+
+      function openInNewTab(url) {
+        try {
+          const link = document.createElement("a");
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } catch {
+          // Falls der Browser das automatische Öffnen blockiert, bleibt der direkte Button sichtbar
+        }
       }
 
       async function handleStartVoting(roundId) {
@@ -3436,6 +3584,7 @@
           state.roomCode = "";
           state.teacherPin = "";
           state.beamerMode = false;
+          state.beamerJustOpened = false;
           document.body.classList.remove("beamer-mode");
           state.view = "landing";
           toast("Raum und alle Schülerdaten wurden unwiderruflich gelöscht.", "ok");
@@ -3457,6 +3606,7 @@
         state.participantId = "";
         state.snapshot = null;
         state.beamerMode = false;
+        state.beamerJustOpened = false;
         document.body.classList.remove("beamer-mode");
         render(true);
       }
@@ -3913,7 +4063,11 @@
           el("button", {
             type: "submit",
             class: "btn btn-primary",
-            text: state.teacherAction === "create" ? "Raum erstellen & öffnen" : "Als Lehrkraft anmelden"
+            text: state.teacherAction === "create" ? "Raum erstellen & starten (2 Tabs)" : "Anmelden & starten (2 Tabs)"
+          }),
+          el("span", {
+            class: "field-hint",
+            text: "Dieser Tab bleibt privat für Steuerung & eingegangene Wörter. Gleichzeitig öffnet sich ein eigener Beamer-Tab für die Projektion."
           })
         );
 
@@ -4168,12 +4322,22 @@
       }
 
       function renderModerationPanel(round) {
-        const list = Array.isArray(round.moderation_list) ? round.moderation_list : [];
+        const allSubs = Array.isArray(round.moderation_list) ? round.moderation_list : [];
+        const query = String(state.modSearch || "").trim().toLowerCase();
+        const filtered = allSubs.filter((s) => {
+          if (state.modFilter === "active" && s.blocked) return false;
+          if (state.modFilter === "blocked" && !s.blocked) return false;
+          if (query && !s.word.toLowerCase().includes(query) && !s.pseudonym.toLowerCase().includes(query)) return false;
+          return true;
+        });
+
         const wrap = el("div", { class: "mod-list" });
-        if (list.length === 0) {
+        if (allSubs.length === 0) {
           wrap.appendChild(el("p", { class: "field-hint", text: "Warte auf eingehende Wörter der Klasse …" }));
+        } else if (filtered.length === 0) {
+          wrap.appendChild(el("p", { class: "field-hint", text: "Keine Einreichungen passen zum Filter." }));
         } else {
-          list.forEach((sub) => {
+          filtered.forEach((sub) => {
             const confirming = state.modConfirmDeleteId === sub.id;
             wrap.appendChild(el("div", { class: `mod-row${sub.blocked ? " is-blocked" : ""}` },
               el("div", { class: "mod-info" },
@@ -4216,27 +4380,53 @@
             ));
           });
         }
-        return el("section", { class: "panel hide-in-beamer" },
+        return el("section", { class: "panel" },
           el("div", { class: "panel-header" },
-            el("h3", { class: "panel-title", text: "Schnellmoderation (nur Lehrkraft)" }),
+            el("h3", { class: "panel-title", text: "Eingegangene Wörter & Moderation" }),
             el("span", { class: "meta-line tabular", text: `${round.submission_count} frei · ${round.blocked_count} gesperrt` })
           ),
           el("p", {
             class: "field-hint",
-            style: "margin-bottom:0.65rem;",
-            text: "Diese Liste wird im Beamer-Modus und für Schülerinnen & Schüler ausgeblendet."
+            style: "margin-bottom:0.6rem;",
+            text: "Nur in diesem privaten Lehrkraft-Tab sichtbar – niemals auf dem Beamer."
           }),
-          el("div", { style: "margin-bottom:0.65rem;" },
-            el("a", {
-              href: buildModerationUrl(state.roomCode),
-              target: "_blank",
-              rel: "noopener noreferrer",
-              class: "btn btn-sm",
-              style: "width:100%;",
-              text: "Zwischenvorschau in eigenem Tab öffnen ↗",
-              onClick: () => writeModHandoff()
+          allSubs.length > 0 ? el("div", { class: "mod-inline-controls" },
+            el("div", { class: "segmented", role: "group", "aria-label": "Filter" },
+              el("button", {
+                type: "button",
+                class: `seg-btn${state.modFilter === "all" ? " active" : ""}`,
+                "aria-pressed": state.modFilter === "all",
+                text: "Alle",
+                onClick: () => { state.modFilter = "all"; render(true); }
+              }),
+              el("button", {
+                type: "button",
+                class: `seg-btn${state.modFilter === "active" ? " active" : ""}`,
+                "aria-pressed": state.modFilter === "active",
+                text: "Frei",
+                onClick: () => { state.modFilter = "active"; render(true); }
+              }),
+              el("button", {
+                type: "button",
+                class: `seg-btn${state.modFilter === "blocked" ? " active" : ""}`,
+                "aria-pressed": state.modFilter === "blocked",
+                text: "Gesperrt",
+                onClick: () => { state.modFilter = "blocked"; render(true); }
+              })
+            ),
+            el("input", {
+              id: "mod-search-input",
+              class: "input",
+              style: "min-height:38px;",
+              type: "search",
+              placeholder: "Wort oder Pseudonym suchen …",
+              value: state.modSearch,
+              onInput: (e) => {
+                state.modSearch = e.target.value;
+                render(true);
+              }
             })
-          ),
+          ) : null,
           wrap
         );
       }
@@ -4468,6 +4658,198 @@
         );
       }
 
+      function renderBeamerView() {
+        // Falls ?view=beamer ohne Raumcode geöffnet wurde
+        if (!state.roomCode) {
+          return el("div", { class: "beamer-wrap" },
+            el("section", { class: "panel stack-sm", style: "max-width:480px;margin:2rem auto;width:100%;" },
+              el("div", { class: "view-tag", text: "Beamer-Ansicht" }),
+              el("h1", { class: "panel-title", text: "Raum auf dem Beamer anzeigen" }),
+              el("p", {
+                class: "field-hint",
+                text: "Gib den Raumcode ein, um die öffentliche Projektionsansicht ohne Lehrkraft-PIN zu starten."
+              }),
+              el("form", {
+                class: "stack-sm",
+                onSubmit: (e) => {
+                  e.preventDefault();
+                  const code = String(state.beamerFormCode || "").trim().toUpperCase();
+                  if (!code) {
+                    state.beamerFormError = "Bitte gib einen Raumcode ein.";
+                    render(true);
+                    return;
+                  }
+                  state.beamerFormError = "";
+                  state.role = "beamer";
+                  state.roomCode = code;
+                  state.view = "beamer";
+                  state.beamerMode = true;
+                  document.body.classList.add("beamer-mode");
+                  try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("view", "beamer");
+                    url.searchParams.set("room", code);
+                    window.history.replaceState({}, "", url.toString());
+                  } catch { /* ignorieren */ }
+                  startPolling();
+                  render(true);
+                }
+              },
+                el("div", { class: "field" },
+                  el("label", { for: "beamer-code-input", text: "Raumcode" }),
+                  el("input", {
+                    id: "beamer-code-input",
+                    class: "input input-code",
+                    type: "text",
+                    maxlength: "16",
+                    placeholder: "z. B. KI10A",
+                    value: state.beamerFormCode,
+                    onInput: (e) => { state.beamerFormCode = e.target.value; }
+                  })
+                ),
+                state.beamerFormError ? el("div", { class: "callout callout-danger", role: "alert", text: state.beamerFormError }) : null,
+                el("div", { class: "row-actions" },
+                  el("button", { type: "submit", class: "btn btn-primary", text: "Beamer-Ansicht starten" }),
+                  el("a", {
+                    href: buildTeacherUrl(""),
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                    class: "btn",
+                    text: "Steuerung öffnen ↗"
+                  })
+                )
+              )
+            )
+          );
+        }
+
+        const snap = state.snapshot;
+        if (!snap) {
+          return el("div", { class: "beamer-wrap" },
+            el("section", { class: "panel beamer-join-card" },
+              el("div", { class: "view-tag", text: "Beamer-Ansicht" }),
+              el("p", { class: "field-hint", text: `Verbinde mit Raum ${state.roomCode} …` })
+            )
+          );
+        }
+
+        const room = snap.room;
+        const round = snap.current_round;
+        const totalParticipants = snap.participant_count || 0;
+        const hasLeaderboard = Boolean(room.show_leaderboard && snap.leaderboard);
+
+        const toolbar = el("div", { class: "workspace-toolbar" },
+          el("div", { class: "room-identity" },
+            el("span", { class: "view-tag", text: "Beamer-Ansicht" }),
+            el("span", { class: "meta-line", text: "Raumcode" }),
+            el("span", { class: "room-code-display", text: room.code }),
+            el("span", { class: "meta-line tabular", text: `· ${totalParticipants} Teilnehmende` })
+          ),
+          el("div", { class: "toolbar-controls" },
+            el("a", {
+              href: buildTeacherUrl(room.code),
+              target: "_blank",
+              rel: "noopener noreferrer",
+              class: "btn btn-sm",
+              text: "Steuerung öffnen ↗",
+              title: "Privaten Lehrkraft-Tab erneut öffnen"
+            })
+          )
+        );
+
+        let mainContent;
+        let hideWinner = false;
+
+        if (!round) {
+          // Noch keine Runde gestartet: große Beitrittskarte für die Klasse
+          mainContent = el("section", { class: "panel beamer-join-card" },
+            el("div", { class: "hero-kicker", text: "NextToken · Das Sprachmodell-Spiel" }),
+            el("h1", { class: "panel-title", style: "font-size:clamp(1.6rem,3vw,2.4rem);", text: "Tritt jetzt mit deinem Gerät bei!" }),
+            el("div", { class: "beamer-join-code", text: room.code }),
+            el("div", { class: "beamer-join-count tabular", text: `${totalParticipants} ${totalParticipants === 1 ? "Teilnehmende Person" : "Teilnehmende"} im Raum` }),
+            el("div", { class: "beamer-status-note", text: "Wähle ein Pseudonym (nicht deinen echten Namen!) und einen Avatar. Gleich startet die erste Runde …" })
+          );
+        } else {
+          const isCollecting = round.status === "collecting";
+          const isVoting = round.status === "voting";
+          const isRevealed = round.status === "revealed";
+          const isFinished = round.status === "finished";
+          const showWheel = round.mode === "temp_high" && (isRevealed || isFinished);
+          hideWinner = shouldHideWinner(round);
+          const showResolvedWinner = Boolean(round.winning_word && !hideWinner);
+
+          const phaseHeading = isCollecting
+            ? "Schritt 1: Reicht jetzt genau ein nächstes Wort ein!"
+            : isVoting
+              ? "Schritt 2: Stimmt jetzt für ein fremdes Wort ab!"
+              : hideWinner
+                ? "Schritt 3: Das Zufallsrad dreht sich …"
+                : isRevealed && round.mode === "temp_high" && !round.winning_word
+                  ? "Schritt 3: Bereit für das Zufallsrad"
+                  : isFinished
+                    ? "Runde abgeschlossen – kurze Pause"
+                    : "Schritt 3: Auswertung";
+
+          const progressCurrent = isCollecting ? round.submission_count : round.vote_count;
+          const progressPct = totalParticipants > 0 ? Math.min(100, (progressCurrent / totalParticipants) * 100) : 0;
+          const roundPts = getModePoints(round.mode, room.hallucination_points);
+
+          mainContent = el("div", { class: "stack" },
+            renderSentenceBox(round, { showBlank: !showResolvedWinner, hideLastToken: hideWinner }),
+            (round.mode === "hallucination" && round.hallucination_revealed && showResolvedWinner) ? renderHallucinationBanner(round) : null,
+            showResolvedWinner ? el("div", { class: "winner-callout" },
+              el("div", {},
+                el("div", { class: "meta-line", text: round.mode === "temp_high" ? "Vom Zufallsrad gewählt" : "Gewähltes nächstes Wort" }),
+                el("div", { class: "winner-word-big", text: round.winning_word })
+              ),
+              el("div", { class: "meta-line", text: roundPts.label })
+            ) : null,
+            el("section", { class: "panel stack-sm" },
+              el("div", { class: "panel-header" },
+                el("h2", { class: "panel-title", text: phaseHeading }),
+                el("span", {
+                  class: "meta-line tabular",
+                  text: isCollecting
+                    ? `${round.submission_count} von ${totalParticipants} abgegeben`
+                    : isVoting
+                      ? `${round.vote_count} von ${totalParticipants} abgestimmt`
+                      : `${round.unique_option_count} unterschiedliche Wörter`
+                })
+              ),
+              (isCollecting || isVoting) ? el("div", { class: "progress-bar-wrap" },
+                el("div", { class: "progress-bar-fill", style: `width: ${progressPct.toFixed(0)}%` })
+              ) : null,
+              isCollecting ? el("div", {
+                class: "beamer-status-note",
+                text: "Eure Vorschläge bleiben noch geheim, bis alle abgegeben haben."
+              }) : null,
+              isVoting ? el("div", {
+                class: "beamer-status-note",
+                text: `Es stehen ${round.unique_option_count} unterschiedliche Vorschläge zur Wahl – das eigene Wort ist gesperrt.`
+              }) : null,
+              showWheel ? renderWheelSection(round, false) : null,
+              (isRevealed || isFinished) ? renderDistribution(round, room, hideWinner) : null,
+              (isRevealed && round.mode === "temp_high" && !round.winning_word) ? el("div", {
+                class: "beamer-status-note",
+                text: "Gleich dreht sich das Zufallsrad …"
+              }) : null,
+              (isFinished || (isRevealed && showResolvedWinner)) ? el("div", {
+                class: "beamer-status-note",
+                text: "Kurze Pause – gleich geht es weiter mit der nächsten Aufgabe."
+              }) : null
+            )
+          );
+        }
+
+        return el("div", { class: "beamer-wrap" },
+          toolbar,
+          el("div", { class: `beamer-grid${hasLeaderboard ? " has-leaderboard" : ""}` },
+            mainContent,
+            hasLeaderboard ? el("aside", {}, renderLeaderboardPanel(snap.leaderboard, room, false, hideWinner)) : null
+          )
+        );
+      }
+
       function renderTeacherView() {
         const snap = state.snapshot;
         if (!snap) return el("div", { class: "panel", text: "Lade Raumdaten …" });
@@ -4477,30 +4859,19 @@
 
         const toolbar = el("div", { class: "workspace-toolbar" },
           el("div", { class: "room-identity" },
+            el("span", { class: "view-tag is-private", text: "Steuerung (privat)" }),
             el("span", { class: "meta-line", text: "Raumcode" }),
             el("span", { class: "room-code-display", text: room.code }),
             el("span", { class: "meta-line tabular", text: `· ${totalParticipants} Teilnehmende` })
           ),
           el("div", { class: "toolbar-controls" },
             el("a", {
-              href: buildModerationUrl(room.code),
+              href: buildBeamerUrl(room.code),
               target: "_blank",
               rel: "noopener noreferrer",
-              class: "btn btn-sm",
-              text: "Zwischenvorschau ↗",
-              title: "Private Wort-Vorschau & Lösch-Ansicht in eigenem Tab öffnen",
-              onClick: () => writeModHandoff()
-            }),
-            el("button", {
-              type: "button",
-              class: `btn btn-sm${state.beamerMode ? " btn-active-toggle" : ""}`,
-              text: state.beamerMode ? "Beamer-Modus beenden" : "Beamer-Modus",
-              onClick: () => {
-                state.beamerMode = !state.beamerMode;
-                document.body.classList.toggle("beamer-mode", state.beamerMode);
-                saveTeacherSession();
-                render(true);
-              }
+              class: "btn btn-sm btn-primary",
+              text: "Beamer-Tab öffnen ↗",
+              title: "Öffentliche Beamer-Ansicht in eigenem Tab öffnen"
             }),
             el("button", {
               type: "button",
@@ -4510,12 +4881,38 @@
             }),
             el("button", {
               type: "button",
-              class: "btn btn-sm hide-in-beamer",
+              class: "btn btn-sm",
               text: "Abmelden",
               onClick: handleLeaveSession
             })
           )
         );
+
+        const splitBanner = state.beamerJustOpened ? el("div", { class: "teacher-split-banner", role: "status" },
+          el("span", {},
+            el("strong", { text: "2-Tab-Modus aktiv: " }),
+            "Der Beamer-Tab wurde gestartet. Dieser Tab bleibt privat für Moderation, Vorschläge und Rundensteuerung. Falls dein Browser den zweiten Tab blockiert hat, öffne ihn direkt:"
+          ),
+          el("div", { class: "row-actions", style: "gap:0.45rem;" },
+            el("a", {
+              href: buildBeamerUrl(room.code),
+              target: "_blank",
+              rel: "noopener noreferrer",
+              class: "btn btn-sm btn-primary",
+              text: "Beamer-Tab öffnen ↗",
+              onClick: () => {
+                state.beamerJustOpened = false;
+                setTimeout(() => render(true), 50);
+              }
+            }),
+            el("button", {
+              type: "button",
+              class: "btn btn-sm btn-ghost",
+              text: "Schließen",
+              onClick: () => { state.beamerJustOpened = false; render(true); }
+            })
+          )
+        ) : null;
 
         let leftCol;
         let hideWinner = false;
@@ -4688,16 +5085,15 @@
 
         const rightCol = el("aside", { class: "stack" },
           (round && (round.status === "collecting" || round.status === "voting")) ? renderModerationPanel(round) : null,
-          room.show_leaderboard || !state.beamerMode
-            ? renderLeaderboardPanel(snap.leaderboard, room, true, hideWinner)
-            : null,
+          renderLeaderboardPanel(snap.leaderboard, room, true, hideWinner),
           settingsPanel
         );
 
         return el("div", {},
           toolbar,
+          splitBanner,
           el("div", { class: "teacher-grid" },
-            el("div", { class: state.beamerMode && !room.show_leaderboard ? "beamer-expand" : "" }, leftCol),
+            el("div", {}, leftCol),
             rightCol
           )
         );
@@ -5123,6 +5519,8 @@
         root.innerHTML = "";
         if (state.view === "moderation") {
           root.appendChild(renderModerationTabView());
+        } else if (state.view === "beamer") {
+          root.appendChild(renderBeamerView());
         } else if (state.view === "teacher") {
           root.appendChild(renderTeacherView());
         } else if (state.view === "student") {
@@ -5173,6 +5571,42 @@
       function restoreSession() {
         try {
           const params = new URLSearchParams(window.location.search);
+          if (params.get("view") === "beamer") {
+            const urlRoom = (params.get("room") || "").trim().toUpperCase();
+            state.view = "beamer";
+            state.role = "beamer";
+            state.beamerMode = true;
+            document.body.classList.add("beamer-mode");
+            if (urlRoom) {
+              state.roomCode = urlRoom;
+              state.beamerFormCode = urlRoom;
+              startPolling();
+            }
+            return;
+          }
+          if (params.get("view") === "teacher") {
+            const urlRoom = (params.get("room") || "").trim().toUpperCase();
+            const tRawParam = sessionStorage.getItem(TEACHER_SESSION_KEY);
+            if (tRawParam) {
+              const t = JSON.parse(tRawParam);
+              if (t && t.roomCode && t.teacherPin && (!urlRoom || t.roomCode === urlRoom)) {
+                state.role = "teacher";
+                state.roomCode = t.roomCode;
+                state.teacherPin = t.teacherPin;
+                state.beamerMode = false;
+                document.body.classList.remove("beamer-mode");
+                state.view = "teacher";
+                state.composerOpen = false;
+                startPolling();
+                return;
+              }
+            }
+            state.view = "landing";
+            state.authTab = "teacher";
+            state.teacherAction = "login";
+            if (urlRoom) state.teacherFormCode = urlRoom;
+            return;
+          }
           if (params.get("view") === "moderation") {
             state.isModerationTab = true;
             state.view = "moderation";
@@ -5218,8 +5652,8 @@
               state.role = "teacher";
               state.roomCode = t.roomCode;
               state.teacherPin = t.teacherPin;
-              state.beamerMode = Boolean(t.beamerMode);
-              document.body.classList.toggle("beamer-mode", state.beamerMode);
+              state.beamerMode = false;
+              document.body.classList.remove("beamer-mode");
               state.view = "teacher";
               state.composerOpen = false;
               startPolling();
