@@ -1525,7 +1525,7 @@
       </button>
 
       <nav class="header-nav" aria-label="Hauptnavigation">
-        <button type="button" class="nav-link" id="nav-glossary">Informatik-Brille</button>
+        <button type="button" class="nav-link" id="nav-glossary">Fachbegriffe</button>
         <button type="button" class="nav-link" id="nav-history">Historie</button>
         <button type="button" class="nav-link" id="nav-privacy">Datenschutz</button>
       </nav>
@@ -1547,7 +1547,7 @@
     <div class="footer-inner">
       <span>NextToken · Informatik Klasse 10 · Vom Token zur Halluzination</span>
       <div class="footer-links">
-        <button type="button" class="footer-link" id="footer-glossary">Informatik-Brille</button>
+        <button type="button" class="footer-link" id="footer-glossary">Fachbegriffe</button>
         <button type="button" class="footer-link" id="footer-history">Runden-Historie</button>
         <button type="button" class="footer-link" id="footer-privacy">Datenschutz &amp; gespeicherte Daten</button>
       </div>
@@ -1566,8 +1566,8 @@
       // Solange beide Konstanten leer sind, startet automatisch der lokale
       // Demo-Modus mit simulierten Mitspielerinnen und Mitspielern.
       // =====================================================================
-      const SUPABASE_URL = "";      // z. B. "https://deinprojekt.supabase.co"
-      const SUPABASE_ANON_KEY = ""; // Public anon / publishable Key
+      const SUPABASE_URL = "https://wtulrnlraihdcjlilzhq.supabase.co";
+      const SUPABASE_ANON_KEY = "sb_publishable_3N-uJZwu1WhnS8I8EdxeiQ_JYeV-bct";
 
       const POLL_INTERVAL_MS = 1500;
       const SESSION_KEY = "nexttoken_student_session_v1";
@@ -2457,39 +2457,39 @@
         }
 
         return {
-          createRoom: (code, pin) => rpc("create_room", { p_code: code, p_pin: pin }),
-          verifyPin: (code, pin) => rpc("verify_teacher_pin", { p_code: code, p_pin: pin }),
-          joinRoom: (code, pseudonym, avatar, existingId) => rpc("join_room", {
+          createRoom: (code, pin) => rpc("nexttoken_create_room", { p_code: code, p_pin: pin }),
+          verifyPin: (code, pin) => rpc("nexttoken_verify_teacher_pin", { p_code: code, p_pin: pin }),
+          joinRoom: (code, pseudonym, avatar, existingId) => rpc("nexttoken_join_room", {
             p_code: code,
             p_pseudonym: pseudonym,
             p_avatar: avatar,
             p_participant_id: existingId || null
           }),
-          getSnapshot: (code, participantId, teacherPin) => rpc("get_room_snapshot", {
+          getSnapshot: (code, participantId, teacherPin) => rpc("nexttoken_get_room_snapshot", {
             p_code: code,
             p_participant_id: participantId || null,
             p_teacher_pin: teacherPin || null
           }),
-          submitWord: (code, participantId, roundId, word) => rpc("submit_word", {
+          submitWord: (code, participantId, roundId, word) => rpc("nexttoken_submit_word", {
             p_code: code,
             p_participant_id: participantId,
             p_round_id: roundId,
             p_word: word
           }),
-          castVote: (code, participantId, roundId, normalizedWord) => rpc("cast_vote", {
+          castVote: (code, participantId, roundId, normalizedWord) => rpc("nexttoken_cast_vote", {
             p_code: code,
             p_participant_id: participantId,
             p_round_id: roundId,
             p_normalized_word: normalizedWord
           }),
-          updateSettings: (code, pin, settings) => rpc("update_room_settings", {
+          updateSettings: (code, pin, settings) => rpc("nexttoken_update_room_settings", {
             p_code: code,
             p_pin: pin,
             p_scoring_basis: settings.scoring_basis ?? null,
             p_hallucination_points: settings.hallucination_points ?? null,
             p_show_leaderboard: settings.show_leaderboard ?? null
           }),
-          startRound: (code, pin, opts) => rpc("start_round", {
+          startRound: (code, pin, opts) => rpc("nexttoken_start_round", {
             p_code: code,
             p_pin: pin,
             p_mode: opts.mode,
@@ -2498,39 +2498,39 @@
             p_continue_from_round_id: opts.continue_from_round_id || null,
             p_wheel_scope: opts.wheel_scope || "top3"
           }),
-          moderateSubmission: (code, pin, submissionId, blocked, reason) => rpc("moderate_submission", {
+          moderateSubmission: (code, pin, submissionId, blocked, reason) => rpc("nexttoken_moderate_submission", {
             p_code: code,
             p_pin: pin,
             p_submission_id: submissionId,
             p_blocked: blocked,
             p_reason: reason || null
           }),
-          setRoundStatus: (code, pin, roundId, status) => rpc("set_round_status", {
+          setRoundStatus: (code, pin, roundId, status) => rpc("nexttoken_set_round_status", {
             p_code: code,
             p_pin: pin,
             p_round_id: roundId,
             p_status: status
           }),
-          setWheelScope: (code, pin, roundId, scope) => rpc("set_wheel_scope", {
+          setWheelScope: (code, pin, roundId, scope) => rpc("nexttoken_set_wheel_scope", {
             p_code: code,
             p_pin: pin,
             p_round_id: roundId,
             p_scope: scope
           }),
-          finalizeAndScore: (code, pin, roundId, useWheel, wheelScope) => rpc("finalize_round_and_score", {
+          finalizeAndScore: (code, pin, roundId, useWheel, wheelScope) => rpc("nexttoken_finalize_round_and_score", {
             p_code: code,
             p_pin: pin,
             p_round_id: roundId,
             p_use_wheel: Boolean(useWheel),
             p_wheel_scope: wheelScope || "top3"
           }),
-          setHallucinationRevealed: (code, pin, roundId, revealed) => rpc("set_hallucination_revealed", {
+          setHallucinationRevealed: (code, pin, roundId, revealed) => rpc("nexttoken_set_hallucination_revealed", {
             p_code: code,
             p_pin: pin,
             p_round_id: roundId,
             p_revealed: Boolean(revealed)
           }),
-          deleteRoom: (code, pin) => rpc("delete_room", { p_code: code, p_pin: pin })
+          deleteRoom: (code, pin) => rpc("nexttoken_delete_room", { p_code: code, p_pin: pin })
         };
       })();
 
@@ -3401,7 +3401,7 @@
           ),
           el("div", { class: "callout callout-warn", role: "note" },
             el("strong", { text: "Datenschutz-Hinweis: " }),
-            "Bitte gib NICHT deinen echten Namen ein! Wähle ein fantasievolles Pseudonym (z. B. „PixelPapagei“)."
+            "Bitte gib NICHT deinen echten Namen ein! Wähle ein Pseudonym (z. B. „PixelPapagei“)."
           ),
           el("div", { class: "field" },
             el("label", { for: "join-pseudonym", text: "Dein Pseudonym" }),
@@ -4140,7 +4140,7 @@
       }
 
       // =====================================================================
-      // Modals: Datenschutz, Informatik-Brille, Historie, Raum löschen
+      // Modals: Datenschutz, Fachbegriffe, Historie, Raum löschen
       // =====================================================================
       function closeModal() {
         state.modal = null;
@@ -4200,9 +4200,9 @@
             });
           };
 
-          card = el("div", { class: "modal-card", role: "dialog", "aria-modal": "true", "aria-label": "Informatik-Brille Glossar" },
+          card = el("div", { class: "modal-card", role: "dialog", "aria-modal": "true", "aria-label": "Fachbegriffe Glossar" },
             el("div", { class: "modal-header" },
-              el("h2", { class: "modal-title", text: "Informatik-Brille: 4 Kernbegriffe" }),
+              el("h2", { class: "modal-title", text: "Fachbegriffe: 4 Kernbegriffe" }),
               el("button", { type: "button", class: "btn btn-sm", text: "Schließen", onClick: closeModal })
             ),
             el("p", { class: "field-hint", text: "Erklärt anhand eurer eigenen Klassenergebnisse:" }),

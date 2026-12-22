@@ -9,7 +9,7 @@ Hostbar auf **GitHub Pages**, mit **Supabase** als datensparsamem Backend – ko
    Auf [supabase.com](https://supabase.com) ein neues Projekt erstellen und als Region eine **EU-Region** (z. B. `eu-central-1` Frankfurt) wählen.
 
 2. **Datenbank & Sicherheitsregeln einrichten**  
-   Im Supabase-Dashboard auf **SQL Editor → New query** klicken, den gesamten Inhalt von `supabase_setup.sql` einfügen und mit **Run** ausführen.
+   Im Supabase-Dashboard auf **SQL Editor → New query** klicken, den gesamten Inhalt von `supabase_setup.sql` einfügen und mit **Run** ausführen. Alle Tabellen, Indizes, Policies und RPC-Funktionen tragen das Präfix `nexttoken_` (z. B. `nexttoken_rooms`, `nexttoken_participants`), sodass bestehende Tabellen im selben Projekt unberührt bleiben.
 
 3. **Projekt-URL und `anon`-Key eintragen**  
    In `index.html` ganz oben im `<script>`-Bereich die beiden Konstanten ausfüllen (zu finden unter **Project Settings → API**):

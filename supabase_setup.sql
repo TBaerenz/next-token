@@ -3,8 +3,13 @@
 -- Datenschutzfreundlich, ohne E-Mail/Passwort-Accounts, mit serverseitiger
 -- PIN-Prüfung, Fremd-Voting-Sperre, atomarer Punktevergabe & Komplett-Löschung.
 --
+-- Hinweis für bestehende Supabase-Datenbanken:
+--   Alle Tabellen, Indizes, Constraints, Policies und Funktionen verwenden
+--   das Präfix "nexttoken_". Bereits vorhandene Tabellen (z. B. participants,
+--   pipelines, rooms) bleiben vollständig unberührt!
+--
 -- Anleitung:
---   1. Supabase-Projekt in EU-Region (z. B. Frankfurt eu-central-1) anlegen.
+--   1. Bestehendes Supabase-Projekt (EU-Region empfohlen) öffnen.
 --   2. Im Dashboard auf "SQL Editor" -> "New query" klicken.
 --   3. Dieses gesamte Skript einfügen und auf "Run" klicken.
 -- ============================================================================
@@ -12,10 +17,10 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 -- ----------------------------------------------------------------------------
--- 1. Tabellen
+-- 1. Tabellen (alle mit Präfix nexttoken_)
 -- ----------------------------------------------------------------------------
 
-CREATE TABLE IF NOT EXISTS public.rooms (
+CREATE TABLE IF NOT EXISTS public.nexttoken_rooms (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE CHECK (char_length(code) BETWEEN 3 AND 16),
   pin_hash text NOT NULL,
@@ -27,9 +32,9 @@ CREATE TABLE IF NOT EXISTS public.rooms (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.participants (
+CREATE TABLE IF NOT EXISTS public.nexttoken_participants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  room_id uuid NOT NULL REFERENCES public.rooms(id) ON DELETE CASCADE,
+  room_id uuid NOT NULL REFERENCES public.nexttoken_rooms(id) ON DELETE CASCADE,
   pseudonym text NOT NULL CHECK (char_length(pseudonym) BETWEEN 2 AND 28),
   avatar text NOT NULL DEFAULT 'parrot' CHECK (char_length(avatar) BETWEEN 1 AND 24),
   score integer NOT NULL DEFAULT 0,
@@ -39,9 +44,9 @@ CREATE TABLE IF NOT EXISTS public.participants (
   UNIQUE (room_id, pseudonym)
 );
 
-CREATE TABLE IF NOT EXISTS public.rounds (
+CREATE TABLE IF NOT EXISTS public.nexttoken_rounds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  room_id uuid NOT NULL REFERENCES public.rooms(id) ON DELETE CASCADE,
+  room_id uuid NOT NULL REFERENCES public.nexttoken_rooms(id) ON DELETE CASCADE,
   chain_id uuid NOT NULL DEFAULT gen_random_uuid(),
   round_number integer NOT NULL CHECK (round_number >= 1),
   step_number integer NOT NULL DEFAULT 1 CHECK (step_number >= 1),
@@ -61,11 +66,11 @@ CREATE TABLE IF NOT EXISTS public.rounds (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.submissions (
+CREATE TABLE IF NOT EXISTS public.nexttoken_submissions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  round_id uuid NOT NULL REFERENCES public.rounds(id) ON DELETE CASCADE,
-  room_id uuid NOT NULL REFERENCES public.rooms(id) ON DELETE CASCADE,
-  participant_id uuid NOT NULL REFERENCES public.participants(id) ON DELETE CASCADE,
+  round_id uuid NOT NULL REFERENCES public.nexttoken_rounds(id) ON DELETE CASCADE,
+  room_id uuid NOT NULL REFERENCES public.nexttoken_rooms(id) ON DELETE CASCADE,
+  participant_id uuid NOT NULL REFERENCES public.nexttoken_participants(id) ON DELETE CASCADE,
   word text NOT NULL CHECK (char_length(word) BETWEEN 1 AND 30),
   normalized_word text NOT NULL CHECK (char_length(normalized_word) BETWEEN 1 AND 30),
   blocked boolean NOT NULL DEFAULT false,
@@ -75,11 +80,11 @@ CREATE TABLE IF NOT EXISTS public.submissions (
   UNIQUE (round_id, participant_id)
 );
 
-CREATE TABLE IF NOT EXISTS public.votes (
+CREATE TABLE IF NOT EXISTS public.nexttoken_votes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  round_id uuid NOT NULL REFERENCES public.rounds(id) ON DELETE CASCADE,
-  room_id uuid NOT NULL REFERENCES public.rooms(id) ON DELETE CASCADE,
-  participant_id uuid NOT NULL REFERENCES public.participants(id) ON DELETE CASCADE,
+  round_id uuid NOT NULL REFERENCES public.nexttoken_rounds(id) ON DELETE CASCADE,
+  room_id uuid NOT NULL REFERENCES public.nexttoken_rooms(id) ON DELETE CASCADE,
+  participant_id uuid NOT NULL REFERENCES public.nexttoken_participants(id) ON DELETE CASCADE,
   normalized_word text NOT NULL CHECK (char_length(normalized_word) BETWEEN 1 AND 30),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (round_id, participant_id)
@@ -89,28 +94,28 @@ CREATE TABLE IF NOT EXISTS public.votes (
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'rooms_current_round_fk'
+    SELECT 1 FROM pg_constraint WHERE conname = 'nexttoken_rooms_current_round_fk'
   ) THEN
-    ALTER TABLE public.rooms
-      ADD CONSTRAINT rooms_current_round_fk
-      FOREIGN KEY (current_round_id) REFERENCES public.rounds(id) ON DELETE SET NULL;
+    ALTER TABLE public.nexttoken_rooms
+      ADD CONSTRAINT nexttoken_rooms_current_round_fk
+      FOREIGN KEY (current_round_id) REFERENCES public.nexttoken_rounds(id) ON DELETE SET NULL;
   END IF;
 END $$;
 
 -- Indizes für schnelle 1,5s-Polling-Abfragen
-CREATE INDEX IF NOT EXISTS idx_rooms_code ON public.rooms(code);
-CREATE INDEX IF NOT EXISTS idx_participants_room_score ON public.participants(room_id, score DESC);
-CREATE INDEX IF NOT EXISTS idx_rounds_room_num ON public.rounds(room_id, round_number DESC);
-CREATE INDEX IF NOT EXISTS idx_submissions_round ON public.submissions(round_id);
-CREATE INDEX IF NOT EXISTS idx_submissions_round_norm ON public.submissions(round_id, normalized_word);
-CREATE INDEX IF NOT EXISTS idx_votes_round ON public.votes(round_id);
-CREATE INDEX IF NOT EXISTS idx_votes_round_norm ON public.votes(round_id, normalized_word);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_rooms_code ON public.nexttoken_rooms(code);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_participants_room_score ON public.nexttoken_participants(room_id, score DESC);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_rounds_room_num ON public.nexttoken_rounds(room_id, round_number DESC);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_submissions_round ON public.nexttoken_submissions(round_id);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_submissions_round_norm ON public.nexttoken_submissions(round_id, normalized_word);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_votes_round ON public.nexttoken_votes(round_id);
+CREATE INDEX IF NOT EXISTS idx_nexttoken_votes_round_norm ON public.nexttoken_votes(round_id, normalized_word);
 
 -- ----------------------------------------------------------------------------
 -- 2. Hilfsfunktionen
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.normalize_token(p_raw text)
+CREATE OR REPLACE FUNCTION public.nexttoken_normalize_token(p_raw text)
 RETURNS text
 LANGUAGE plpgsql
 IMMUTABLE
@@ -128,7 +133,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.clean_display_word(p_raw text)
+CREATE OR REPLACE FUNCTION public.nexttoken_clean_display_word(p_raw text)
 RETURNS text
 LANGUAGE plpgsql
 IMMUTABLE
@@ -144,18 +149,18 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.require_teacher_room(p_code text, p_pin text)
-RETURNS public.rooms
+CREATE OR REPLACE FUNCTION public.nexttoken_require_teacher_room(p_code text, p_pin text)
+RETURNS public.nexttoken_rooms
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
   v_code text;
 BEGIN
   v_code := upper(btrim(coalesce(p_code, '')));
-  SELECT * INTO v_room FROM public.rooms WHERE code = v_code;
+  SELECT * INTO v_room FROM public.nexttoken_rooms WHERE code = v_code;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Raum nicht gefunden.' USING ERRCODE = 'P0002';
   END IF;
@@ -167,7 +172,7 @@ END;
 $$;
 
 -- Interne Funktion: Verteilungs-Aggregation einer Runde berechnen
-CREATE OR REPLACE FUNCTION public.compute_round_options(
+CREATE OR REPLACE FUNCTION public.nexttoken_compute_round_options(
   p_round_id uuid,
   p_scoring_basis text
 )
@@ -184,7 +189,7 @@ AS $$
       -- Häufigste Schreibweise (bei Gleichstand: alphabetisch) als Anzeigewort
       (
         SELECT s2.word
-        FROM public.submissions s2
+        FROM public.nexttoken_submissions s2
         WHERE s2.round_id = p_round_id
           AND s2.blocked = false
           AND s2.normalized_word = s.normalized_word
@@ -192,7 +197,7 @@ AS $$
         ORDER BY COUNT(*) DESC, s2.word ASC
         LIMIT 1
       ) AS display_word
-    FROM public.submissions s
+    FROM public.nexttoken_submissions s
     WHERE s.round_id = p_round_id
       AND s.blocked = false
     GROUP BY s.normalized_word
@@ -201,7 +206,7 @@ AS $$
     SELECT
       v.normalized_word,
       COUNT(*)::integer AS votes_count
-    FROM public.votes v
+    FROM public.nexttoken_votes v
     WHERE v.round_id = p_round_id
     GROUP BY v.normalized_word
   ),
@@ -247,66 +252,66 @@ $$;
 --    niemals direkt lesbar.
 -- ----------------------------------------------------------------------------
 
-ALTER TABLE public.rooms ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.participants ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.rounds ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.votes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.nexttoken_rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.nexttoken_participants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.nexttoken_rounds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.nexttoken_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.nexttoken_votes ENABLE ROW LEVEL SECURITY;
 
 -- Direkte Tabellenrechte für anon einschränken (Schutz von pin_hash & geheimen Abgaben)
-REVOKE ALL ON public.rooms FROM anon, authenticated;
-REVOKE ALL ON public.participants FROM anon, authenticated;
-REVOKE ALL ON public.rounds FROM anon, authenticated;
-REVOKE ALL ON public.submissions FROM anon, authenticated;
-REVOKE ALL ON public.votes FROM anon, authenticated;
+REVOKE ALL ON public.nexttoken_rooms FROM anon, authenticated;
+REVOKE ALL ON public.nexttoken_participants FROM anon, authenticated;
+REVOKE ALL ON public.nexttoken_rounds FROM anon, authenticated;
+REVOKE ALL ON public.nexttoken_submissions FROM anon, authenticated;
+REVOKE ALL ON public.nexttoken_votes FROM anon, authenticated;
 
 -- Minimale Lese-Policies (nur öffentliche Raum-Metadaten ohne pin_hash, falls direkt geprüft)
 GRANT SELECT (id, code, scoring_basis, hallucination_points, show_leaderboard, current_round_id, created_at, updated_at)
-  ON public.rooms TO anon, authenticated;
+  ON public.nexttoken_rooms TO anon, authenticated;
 
-DROP POLICY IF EXISTS rooms_public_read ON public.rooms;
-CREATE POLICY rooms_public_read ON public.rooms
+DROP POLICY IF EXISTS nexttoken_rooms_public_read ON public.nexttoken_rooms;
+CREATE POLICY nexttoken_rooms_public_read ON public.nexttoken_rooms
   FOR SELECT TO anon, authenticated
   USING (true);
 
 -- Direkte DELETE-/INSERT-/UPDATE-Policies werden bewusst über die PIN-geschützten
 -- RPC-Funktionen abgewickelt, damit keine fremde Klasse Daten lesen oder löschen kann.
-DROP POLICY IF EXISTS rooms_no_direct_write ON public.rooms;
-CREATE POLICY rooms_no_direct_write ON public.rooms
+DROP POLICY IF EXISTS nexttoken_rooms_no_direct_write ON public.nexttoken_rooms;
+CREATE POLICY nexttoken_rooms_no_direct_write ON public.nexttoken_rooms
   FOR ALL TO anon, authenticated
   USING (false)
   WITH CHECK (false);
 
-DROP POLICY IF EXISTS participants_via_rpc_only ON public.participants;
-CREATE POLICY participants_via_rpc_only ON public.participants
+DROP POLICY IF EXISTS nexttoken_participants_via_rpc_only ON public.nexttoken_participants;
+CREATE POLICY nexttoken_participants_via_rpc_only ON public.nexttoken_participants
   FOR ALL TO anon, authenticated
   USING (false)
   WITH CHECK (false);
 
-DROP POLICY IF EXISTS rounds_via_rpc_only ON public.rounds;
-CREATE POLICY rounds_via_rpc_only ON public.rounds
+DROP POLICY IF EXISTS nexttoken_rounds_via_rpc_only ON public.nexttoken_rounds;
+CREATE POLICY nexttoken_rounds_via_rpc_only ON public.nexttoken_rounds
   FOR ALL TO anon, authenticated
   USING (false)
   WITH CHECK (false);
 
-DROP POLICY IF EXISTS submissions_via_rpc_only ON public.submissions;
-CREATE POLICY submissions_via_rpc_only ON public.submissions
+DROP POLICY IF EXISTS nexttoken_submissions_via_rpc_only ON public.nexttoken_submissions;
+CREATE POLICY nexttoken_submissions_via_rpc_only ON public.nexttoken_submissions
   FOR ALL TO anon, authenticated
   USING (false)
   WITH CHECK (false);
 
-DROP POLICY IF EXISTS votes_via_rpc_only ON public.votes;
-CREATE POLICY votes_via_rpc_only ON public.votes
+DROP POLICY IF EXISTS nexttoken_votes_via_rpc_only ON public.nexttoken_votes;
+CREATE POLICY nexttoken_votes_via_rpc_only ON public.nexttoken_votes
   FOR ALL TO anon, authenticated
   USING (false)
   WITH CHECK (false);
 
 -- ----------------------------------------------------------------------------
--- 4. RPC-Funktionen für NextToken (native fetch -> /rest/v1/rpc/...)
+-- 4. RPC-Funktionen für NextToken (native fetch -> /rest/v1/rpc/nexttoken_...)
 -- ----------------------------------------------------------------------------
 
 -- 4.1 Raum erstellen (Lehrkraft)
-CREATE OR REPLACE FUNCTION public.create_room(
+CREATE OR REPLACE FUNCTION public.nexttoken_create_room(
   p_code text,
   p_pin text
 )
@@ -318,7 +323,7 @@ AS $$
 DECLARE
   v_code text;
   v_pin text;
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
 BEGIN
   v_code := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9_-]', '', 'g'));
   v_pin := btrim(coalesce(p_pin, ''));
@@ -329,20 +334,20 @@ BEGIN
   IF char_length(v_pin) < 4 OR char_length(v_pin) > 32 THEN
     RAISE EXCEPTION 'Die Lehrkraft-PIN muss mindestens 4 Zeichen lang sein.';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.rooms WHERE code = v_code) THEN
+  IF EXISTS (SELECT 1 FROM public.nexttoken_rooms WHERE code = v_code) THEN
     RAISE EXCEPTION 'Dieser Raumcode ist bereits vergeben. Bitte wähle einen anderen oder melde dich als Lehrkraft an.';
   END IF;
 
-  INSERT INTO public.rooms (code, pin_hash)
+  INSERT INTO public.nexttoken_rooms (code, pin_hash)
   VALUES (v_code, extensions.crypt(v_pin, extensions.gen_salt('bf')))
   RETURNING * INTO v_room;
 
-  RETURN public.get_room_snapshot(v_code, NULL, v_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_code, NULL, v_pin);
 END;
 $$;
 
 -- 4.2 Lehrkraft-PIN prüfen
-CREATE OR REPLACE FUNCTION public.verify_teacher_pin(
+CREATE OR REPLACE FUNCTION public.nexttoken_verify_teacher_pin(
   p_code text,
   p_pin text
 )
@@ -352,11 +357,11 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
   v_code text;
 BEGIN
   v_code := upper(btrim(coalesce(p_code, '')));
-  SELECT * INTO v_room FROM public.rooms WHERE code = v_code;
+  SELECT * INTO v_room FROM public.nexttoken_rooms WHERE code = v_code;
   IF NOT FOUND THEN
     RETURN false;
   END IF;
@@ -368,7 +373,7 @@ END;
 $$;
 
 -- 4.3 Schüler-Beitritt (inkl. Reload-Wiederaufnahme per participant_id)
-CREATE OR REPLACE FUNCTION public.join_room(
+CREATE OR REPLACE FUNCTION public.nexttoken_join_room(
   p_code text,
   p_pseudonym text,
   p_avatar text,
@@ -383,14 +388,14 @@ DECLARE
   v_code text;
   v_name text;
   v_avatar text;
-  v_room public.rooms;
-  v_participant public.participants;
+  v_room public.nexttoken_rooms;
+  v_participant public.nexttoken_participants;
 BEGIN
   v_code := upper(btrim(coalesce(p_code, '')));
   v_name := btrim(coalesce(p_pseudonym, ''));
   v_avatar := btrim(coalesce(p_avatar, 'parrot'));
 
-  SELECT * INTO v_room FROM public.rooms WHERE code = v_code;
+  SELECT * INTO v_room FROM public.nexttoken_rooms WHERE code = v_code;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Raum „%“ wurde nicht gefunden. Bitte prüfe den Raumcode.', v_code;
   END IF;
@@ -398,11 +403,11 @@ BEGIN
   -- Bestehende Session wiederherstellen (z. B. nach iPad-Reload)
   IF p_participant_id IS NOT NULL THEN
     SELECT * INTO v_participant
-    FROM public.participants
+    FROM public.nexttoken_participants
     WHERE id = p_participant_id AND room_id = v_room.id;
 
     IF FOUND THEN
-      UPDATE public.participants SET last_seen = now() WHERE id = v_participant.id;
+      UPDATE public.nexttoken_participants SET last_seen = now() WHERE id = v_participant.id;
       RETURN jsonb_build_object(
         'participant_id', v_participant.id,
         'room_code', v_room.code,
@@ -423,13 +428,13 @@ BEGIN
 
   -- Prüfen, ob Pseudonym im Raum schon vergeben ist
   IF EXISTS (
-    SELECT 1 FROM public.participants
+    SELECT 1 FROM public.nexttoken_participants
     WHERE room_id = v_room.id AND lower(pseudonym) = lower(v_name)
   ) THEN
     RAISE EXCEPTION 'Dieses Pseudonym ist im Raum schon vergeben. Bitte wähle ein anderes oder würfle eins.';
   END IF;
 
-  INSERT INTO public.participants (room_id, pseudonym, avatar)
+  INSERT INTO public.nexttoken_participants (room_id, pseudonym, avatar)
   VALUES (v_room.id, v_name, v_avatar)
   RETURNING * INTO v_participant;
 
@@ -445,7 +450,7 @@ END;
 $$;
 
 -- 4.4 Einziger Polling-Endpunkt (alle 1,5 Sekunden): liefert rollengerecht nur erlaubte Daten
-CREATE OR REPLACE FUNCTION public.get_room_snapshot(
+CREATE OR REPLACE FUNCTION public.nexttoken_get_room_snapshot(
   p_code text,
   p_participant_id uuid DEFAULT NULL,
   p_teacher_pin text DEFAULT NULL
@@ -457,10 +462,10 @@ SET search_path = public, extensions
 AS $$
 DECLARE
   v_code text;
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
   v_is_teacher boolean := false;
-  v_round public.rounds;
-  v_participant public.participants;
+  v_round public.nexttoken_rounds;
+  v_participant public.nexttoken_participants;
   v_participant_exists boolean := false;
   v_participant_count integer := 0;
   v_round_json jsonb := NULL;
@@ -476,7 +481,7 @@ DECLARE
   v_history jsonb := '[]'::jsonb;
 BEGIN
   v_code := upper(btrim(coalesce(p_code, '')));
-  SELECT * INTO v_room FROM public.rooms WHERE code = v_code;
+  SELECT * INTO v_room FROM public.nexttoken_rooms WHERE code = v_code;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('exists', false);
   END IF;
@@ -487,33 +492,33 @@ BEGIN
 
   IF p_participant_id IS NOT NULL THEN
     SELECT * INTO v_participant
-    FROM public.participants
+    FROM public.nexttoken_participants
     WHERE id = p_participant_id AND room_id = v_room.id;
     IF FOUND THEN
       v_participant_exists := true;
-      UPDATE public.participants SET last_seen = now() WHERE id = v_participant.id;
+      UPDATE public.nexttoken_participants SET last_seen = now() WHERE id = v_participant.id;
     END IF;
   END IF;
 
   SELECT COUNT(*)::integer INTO v_participant_count
-  FROM public.participants WHERE room_id = v_room.id;
+  FROM public.nexttoken_participants WHERE room_id = v_room.id;
 
   IF v_room.current_round_id IS NOT NULL THEN
-    SELECT * INTO v_round FROM public.rounds WHERE id = v_room.current_round_id;
+    SELECT * INTO v_round FROM public.nexttoken_rounds WHERE id = v_room.current_round_id;
   END IF;
 
   IF v_round.id IS NOT NULL THEN
     SELECT COUNT(*)::integer INTO v_sub_count
-    FROM public.submissions WHERE round_id = v_round.id AND blocked = false;
+    FROM public.nexttoken_submissions WHERE round_id = v_round.id AND blocked = false;
 
     SELECT COUNT(*)::integer INTO v_blocked_count
-    FROM public.submissions WHERE round_id = v_round.id AND blocked = true;
+    FROM public.nexttoken_submissions WHERE round_id = v_round.id AND blocked = true;
 
     SELECT COUNT(*)::integer INTO v_vote_count
-    FROM public.votes WHERE round_id = v_round.id;
+    FROM public.nexttoken_votes WHERE round_id = v_round.id;
 
     SELECT COUNT(DISTINCT normalized_word)::integer INTO v_unique_option_count
-    FROM public.submissions WHERE round_id = v_round.id AND blocked = false;
+    FROM public.nexttoken_submissions WHERE round_id = v_round.id AND blocked = false;
 
     IF v_participant_exists THEN
       SELECT jsonb_build_object(
@@ -523,17 +528,17 @@ BEGIN
         'blocked', s.blocked,
         'block_reason', s.block_reason
       ) INTO v_my_sub
-      FROM public.submissions s
+      FROM public.nexttoken_submissions s
       WHERE s.round_id = v_round.id AND s.participant_id = v_participant.id;
 
       SELECT v.normalized_word INTO v_my_vote
-      FROM public.votes v
+      FROM public.nexttoken_votes v
       WHERE v.round_id = v_round.id AND v.participant_id = v_participant.id;
     END IF;
 
     -- Andere Wörter dürfen SuS erst ab Phase 'voting' sehen!
     IF v_round.status IN ('voting', 'revealed', 'finished') THEN
-      v_options := public.compute_round_options(v_round.id, v_room.scoring_basis);
+      v_options := public.nexttoken_compute_round_options(v_round.id, v_room.scoring_basis);
     END IF;
 
     -- Moderationsliste sieht ausschließlich die Lehrkraft (PIN-geprüft)
@@ -551,8 +556,8 @@ BEGIN
           'created_at', s.created_at
         ) ORDER BY s.created_at DESC
       ), '[]'::jsonb) INTO v_moderation
-      FROM public.submissions s
-      JOIN public.participants p ON p.id = s.participant_id
+      FROM public.nexttoken_submissions s
+      JOIN public.nexttoken_participants p ON p.id = s.participant_id
       WHERE s.round_id = v_round.id;
     END IF;
 
@@ -596,11 +601,11 @@ BEGIN
         'last_delta', p.last_delta
       ) ORDER BY p.score DESC, p.pseudonym ASC
     ), '[]'::jsonb) INTO v_leaderboard
-    FROM public.participants p
+    FROM public.nexttoken_participants p
     WHERE p.room_id = v_room.id;
   END IF;
 
-  -- Runden-Historie (chronologisch, für Sicherung & Informatik-Brille)
+  -- Runden-Historie (chronologisch, für Sicherung & Fachbegriffe)
   SELECT coalesce(jsonb_agg(
     jsonb_build_object(
       'id', r.id,
@@ -613,11 +618,11 @@ BEGIN
       'winning_word', r.winning_word,
       'hallucination_revealed', r.hallucination_revealed,
       'status', r.status,
-      'options', public.compute_round_options(r.id, v_room.scoring_basis),
+      'options', public.nexttoken_compute_round_options(r.id, v_room.scoring_basis),
       'created_at', r.created_at
     ) ORDER BY r.round_number ASC
   ), '[]'::jsonb) INTO v_history
-  FROM public.rounds r
+  FROM public.nexttoken_rounds r
   WHERE r.room_id = v_room.id
     AND r.status IN ('revealed', 'finished')
     AND r.winning_word IS NOT NULL;
@@ -650,7 +655,7 @@ END;
 $$;
 
 -- 4.5 Wort einreichen (Schüler)
-CREATE OR REPLACE FUNCTION public.submit_word(
+CREATE OR REPLACE FUNCTION public.nexttoken_submit_word(
   p_code text,
   p_participant_id uuid,
   p_round_id uuid,
@@ -663,27 +668,27 @@ SET search_path = public
 AS $$
 DECLARE
   v_code text;
-  v_room public.rooms;
-  v_round public.rounds;
+  v_room public.nexttoken_rooms;
+  v_round public.nexttoken_rounds;
   v_clean text;
   v_norm text;
 BEGIN
   v_code := upper(btrim(coalesce(p_code, '')));
-  SELECT * INTO v_room FROM public.rooms WHERE code = v_code;
+  SELECT * INTO v_room FROM public.nexttoken_rooms WHERE code = v_code;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Raum nicht gefunden.';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM public.participants WHERE id = p_participant_id AND room_id = v_room.id) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.nexttoken_participants WHERE id = p_participant_id AND room_id = v_room.id) THEN
     RAISE EXCEPTION 'Teilnehmer nicht im Raum registriert.';
   END IF;
 
-  SELECT * INTO v_round FROM public.rounds WHERE id = p_round_id AND room_id = v_room.id;
+  SELECT * INTO v_round FROM public.nexttoken_rounds WHERE id = p_round_id AND room_id = v_room.id;
   IF NOT FOUND OR v_round.status <> 'collecting' THEN
     RAISE EXCEPTION 'Die Eingabephase ist bereits beendet.';
   END IF;
 
-  v_clean := public.clean_display_word(p_word);
+  v_clean := public.nexttoken_clean_display_word(p_word);
   IF v_clean = '' THEN
     RAISE EXCEPTION 'Bitte gib ein Wort ein.';
   END IF;
@@ -694,12 +699,12 @@ BEGIN
     RAISE EXCEPTION 'Das Wort darf höchstens 30 Zeichen lang sein.';
   END IF;
 
-  v_norm := public.normalize_token(v_clean);
+  v_norm := public.nexttoken_normalize_token(v_clean);
   IF v_norm = '' THEN
     RAISE EXCEPTION 'Bitte gib ein gültiges Wort ein.';
   END IF;
 
-  INSERT INTO public.submissions (round_id, room_id, participant_id, word, normalized_word, blocked, block_reason)
+  INSERT INTO public.nexttoken_submissions (round_id, room_id, participant_id, word, normalized_word, blocked, block_reason)
   VALUES (v_round.id, v_room.id, p_participant_id, v_clean, v_norm, false, NULL)
   ON CONFLICT (round_id, participant_id)
   DO UPDATE SET
@@ -714,7 +719,7 @@ END;
 $$;
 
 -- 4.6 Stimme abgeben (mit strikter Fremd-Voting-Sperre!)
-CREATE OR REPLACE FUNCTION public.cast_vote(
+CREATE OR REPLACE FUNCTION public.nexttoken_cast_vote(
   p_code text,
   p_participant_id uuid,
   p_round_id uuid,
@@ -727,41 +732,41 @@ SET search_path = public
 AS $$
 DECLARE
   v_code text;
-  v_room public.rooms;
-  v_round public.rounds;
+  v_room public.nexttoken_rooms;
+  v_round public.nexttoken_rounds;
   v_norm text;
   v_my_norm text;
   v_unique_count integer;
 BEGIN
   v_code := upper(btrim(coalesce(p_code, '')));
-  SELECT * INTO v_room FROM public.rooms WHERE code = v_code;
+  SELECT * INTO v_room FROM public.nexttoken_rooms WHERE code = v_code;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Raum nicht gefunden.';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM public.participants WHERE id = p_participant_id AND room_id = v_room.id) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.nexttoken_participants WHERE id = p_participant_id AND room_id = v_room.id) THEN
     RAISE EXCEPTION 'Teilnehmer nicht im Raum registriert.';
   END IF;
 
-  SELECT * INTO v_round FROM public.rounds WHERE id = p_round_id AND room_id = v_room.id;
+  SELECT * INTO v_round FROM public.nexttoken_rounds WHERE id = p_round_id AND room_id = v_room.id;
   IF NOT FOUND OR v_round.status <> 'voting' THEN
     RAISE EXCEPTION 'Das Voting ist aktuell nicht geöffnet.';
   END IF;
 
-  v_norm := public.normalize_token(p_normalized_word);
+  v_norm := public.nexttoken_normalize_token(p_normalized_word);
   IF NOT EXISTS (
-    SELECT 1 FROM public.submissions
+    SELECT 1 FROM public.nexttoken_submissions
     WHERE round_id = v_round.id AND blocked = false AND normalized_word = v_norm
   ) THEN
     RAISE EXCEPTION 'Dieses Wort steht nicht zur Abstimmung.';
   END IF;
 
   SELECT COUNT(DISTINCT normalized_word)::integer INTO v_unique_count
-  FROM public.submissions
+  FROM public.nexttoken_submissions
   WHERE round_id = v_round.id AND blocked = false;
 
   SELECT normalized_word INTO v_my_norm
-  FROM public.submissions
+  FROM public.nexttoken_submissions
   WHERE round_id = v_round.id AND participant_id = p_participant_id AND blocked = false;
 
   -- Verbindliche Sperre für eigene Wörter (Ausnahme: nur 1 einziges Wort im Raum)
@@ -769,7 +774,7 @@ BEGIN
     RAISE EXCEPTION 'Dein eigenes Wort ist gesperrt – bitte stimme für ein anderes Wort!';
   END IF;
 
-  INSERT INTO public.votes (round_id, room_id, participant_id, normalized_word)
+  INSERT INTO public.nexttoken_votes (round_id, room_id, participant_id, normalized_word)
   VALUES (v_round.id, v_room.id, p_participant_id, v_norm)
   ON CONFLICT (round_id, participant_id)
   DO UPDATE SET normalized_word = EXCLUDED.normalized_word, created_at = now();
@@ -779,7 +784,7 @@ END;
 $$;
 
 -- 4.7 Raum-Einstellungen aktualisieren (Lehrkraft)
-CREATE OR REPLACE FUNCTION public.update_room_settings(
+CREATE OR REPLACE FUNCTION public.nexttoken_update_room_settings(
   p_code text,
   p_pin text,
   p_scoring_basis text DEFAULT NULL,
@@ -792,11 +797,11 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
 
-  UPDATE public.rooms SET
+  UPDATE public.nexttoken_rooms SET
     scoring_basis = CASE
       WHEN p_scoring_basis IN ('combined', 'votes_only') THEN p_scoring_basis
       ELSE scoring_basis
@@ -806,12 +811,12 @@ BEGIN
     updated_at = now()
   WHERE id = v_room.id;
 
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.8 Neue Runde oder nächsten Ketten-Schritt starten (Lehrkraft)
-CREATE OR REPLACE FUNCTION public.start_round(
+CREATE OR REPLACE FUNCTION public.nexttoken_start_round(
   p_code text,
   p_pin text,
   p_mode text,
@@ -826,16 +831,16 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
-  v_prev public.rounds;
+  v_room public.nexttoken_rooms;
+  v_prev public.nexttoken_rounds;
   v_next_num integer;
   v_chain_id uuid;
   v_step_num integer := 1;
   v_prompt text;
   v_tokens jsonb := '[]'::jsonb;
-  v_new_round public.rounds;
+  v_new_round public.nexttoken_rounds;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
 
   IF p_mode NOT IN ('temp0', 'temp_high', 'hallucination') THEN
     RAISE EXCEPTION 'Unbekannter Rundentyp.';
@@ -849,17 +854,17 @@ BEGIN
 
   -- Vorherige noch offene Runde abschließen
   IF v_room.current_round_id IS NOT NULL THEN
-    UPDATE public.rounds
+    UPDATE public.nexttoken_rounds
     SET status = 'finished', updated_at = now()
     WHERE id = v_room.current_round_id AND status = 'revealed';
   END IF;
 
   SELECT coalesce(MAX(round_number), 0) + 1 INTO v_next_num
-  FROM public.rounds WHERE room_id = v_room.id;
+  FROM public.nexttoken_rounds WHERE room_id = v_room.id;
 
   IF p_continue_from_round_id IS NOT NULL THEN
     SELECT * INTO v_prev
-    FROM public.rounds
+    FROM public.nexttoken_rounds
     WHERE id = p_continue_from_round_id AND room_id = v_room.id;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Vorherige Runde zum Fortsetzen wurde nicht gefunden.';
@@ -878,7 +883,7 @@ BEGIN
     END IF;
   END IF;
 
-  INSERT INTO public.rounds (
+  INSERT INTO public.nexttoken_rounds (
     room_id, chain_id, round_number, step_number, mode,
     prompt_prefix, chosen_tokens, continuation_mode, status, wheel_scope
   )
@@ -888,16 +893,16 @@ BEGIN
   )
   RETURNING * INTO v_new_round;
 
-  UPDATE public.rooms
+  UPDATE public.nexttoken_rooms
   SET current_round_id = v_new_round.id, updated_at = now()
   WHERE id = v_room.id;
 
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.9 Wort schnellmoderieren (ausblenden / freigeben)
-CREATE OR REPLACE FUNCTION public.moderate_submission(
+CREATE OR REPLACE FUNCTION public.nexttoken_moderate_submission(
   p_code text,
   p_pin text,
   p_submission_id uuid,
@@ -910,20 +915,20 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
-  v_sub public.submissions;
+  v_room public.nexttoken_rooms;
+  v_sub public.nexttoken_submissions;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
 
   SELECT * INTO v_sub
-  FROM public.submissions
+  FROM public.nexttoken_submissions
   WHERE id = p_submission_id AND room_id = v_room.id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Einreichung nicht gefunden.';
   END IF;
 
-  UPDATE public.submissions
+  UPDATE public.nexttoken_submissions
   SET
     blocked = p_blocked,
     block_reason = CASE WHEN p_blocked THEN coalesce(nullif(btrim(p_reason), ''), 'Bitte gib ein anderes passendes Wort ein.') ELSE NULL END,
@@ -933,20 +938,20 @@ BEGIN
   -- Falls ein gesperrtes Wort schon Stimmen hatte, entfernen
   IF p_blocked THEN
     IF NOT EXISTS (
-      SELECT 1 FROM public.submissions
+      SELECT 1 FROM public.nexttoken_submissions
       WHERE round_id = v_sub.round_id AND blocked = false AND normalized_word = v_sub.normalized_word
     ) THEN
-      DELETE FROM public.votes
+      DELETE FROM public.nexttoken_votes
       WHERE round_id = v_sub.round_id AND normalized_word = v_sub.normalized_word;
     END IF;
   END IF;
 
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.10 Phase weiterschalten (collecting -> voting, revealed -> finished)
-CREATE OR REPLACE FUNCTION public.set_round_status(
+CREATE OR REPLACE FUNCTION public.nexttoken_set_round_status(
   p_code text,
   p_pin text,
   p_round_id uuid,
@@ -958,13 +963,13 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
-  v_round public.rounds;
+  v_room public.nexttoken_rooms;
+  v_round public.nexttoken_rounds;
   v_valid_subs integer;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
 
-  SELECT * INTO v_round FROM public.rounds WHERE id = p_round_id AND room_id = v_room.id;
+  SELECT * INTO v_round FROM public.nexttoken_rounds WHERE id = p_round_id AND room_id = v_room.id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Runde nicht gefunden.';
   END IF;
@@ -975,22 +980,22 @@ BEGIN
 
   IF p_status = 'voting' THEN
     SELECT COUNT(*)::integer INTO v_valid_subs
-    FROM public.submissions WHERE round_id = v_round.id AND blocked = false;
+    FROM public.nexttoken_submissions WHERE round_id = v_round.id AND blocked = false;
     IF v_valid_subs < 1 THEN
       RAISE EXCEPTION 'Es muss mindestens ein freigegebenes Wort eingereicht sein.';
     END IF;
   END IF;
 
-  UPDATE public.rounds
+  UPDATE public.nexttoken_rounds
   SET status = p_status, updated_at = now()
   WHERE id = v_round.id;
 
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.11 Zufallsrad-Bereich umschalten (Top 3 vs. Alle)
-CREATE OR REPLACE FUNCTION public.set_wheel_scope(
+CREATE OR REPLACE FUNCTION public.nexttoken_set_wheel_scope(
   p_code text,
   p_pin text,
   p_round_id uuid,
@@ -1002,21 +1007,21 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
   IF p_scope NOT IN ('top3', 'all') THEN
     RAISE EXCEPTION 'Ungültiger Bereich.';
   END IF;
-  UPDATE public.rounds
+  UPDATE public.nexttoken_rounds
   SET wheel_scope = p_scope, updated_at = now()
   WHERE id = p_round_id AND room_id = v_room.id;
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.12 Voting beenden, Sieger bestimmen (deterministisch oder Zufallsrad) & atomar punkten
-CREATE OR REPLACE FUNCTION public.finalize_round_and_score(
+CREATE OR REPLACE FUNCTION public.nexttoken_finalize_round_and_score(
   p_code text,
   p_pin text,
   p_round_id uuid,
@@ -1029,8 +1034,8 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
-  v_round public.rounds;
+  v_room public.nexttoken_rooms;
+  v_round public.nexttoken_rounds;
   v_options jsonb;
   v_pool jsonb;
   v_pool_count integer;
@@ -1051,10 +1056,10 @@ DECLARE
   v_seg_end numeric := 1;
   v_idx integer := 0;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
 
   SELECT * INTO v_round
-  FROM public.rounds
+  FROM public.nexttoken_rounds
   WHERE id = p_round_id AND room_id = v_room.id
   FOR UPDATE;
 
@@ -1063,10 +1068,10 @@ BEGIN
   END IF;
 
   IF v_round.scored THEN
-    RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+    RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
   END IF;
 
-  v_options := public.compute_round_options(v_round.id, v_room.scoring_basis);
+  v_options := public.nexttoken_compute_round_options(v_round.id, v_room.scoring_basis);
   IF jsonb_array_length(v_options) = 0 THEN
     RAISE EXCEPTION 'Keine freigegebenen Wörter zur Auswertung vorhanden.';
   END IF;
@@ -1156,14 +1161,14 @@ BEGIN
   END IF;
 
   -- Atomare Punktevergabe (last_delta zurücksetzen, dann exakt berechnen)
-  UPDATE public.participants SET last_delta = 0 WHERE room_id = v_room.id;
+  UPDATE public.nexttoken_participants SET last_delta = 0 WHERE room_id = v_room.id;
 
   IF v_submit_pts > 0 OR v_vote_pts > 0 THEN
     WITH deltas AS (
       SELECT
         p.id AS participant_id,
         (CASE WHEN EXISTS (
-          SELECT 1 FROM public.submissions s
+          SELECT 1 FROM public.nexttoken_submissions s
           WHERE s.round_id = v_round.id
             AND s.participant_id = p.id
             AND s.blocked = false
@@ -1171,15 +1176,15 @@ BEGIN
         ) THEN v_submit_pts ELSE 0 END)
         +
         (CASE WHEN EXISTS (
-          SELECT 1 FROM public.votes v
+          SELECT 1 FROM public.nexttoken_votes v
           WHERE v.round_id = v_round.id
             AND v.participant_id = p.id
             AND v.normalized_word = v_winner_norm
         ) THEN v_vote_pts ELSE 0 END) AS delta
-      FROM public.participants p
+      FROM public.nexttoken_participants p
       WHERE p.room_id = v_room.id
     )
-    UPDATE public.participants p
+    UPDATE public.nexttoken_participants p
     SET
       score = p.score + d.delta,
       last_delta = d.delta
@@ -1187,7 +1192,7 @@ BEGIN
     WHERE p.id = d.participant_id AND d.delta > 0;
   END IF;
 
-  UPDATE public.rounds
+  UPDATE public.nexttoken_rounds
   SET
     status = 'revealed',
     winning_word = v_winner_word,
@@ -1200,12 +1205,12 @@ BEGIN
     updated_at = now()
   WHERE id = v_round.id;
 
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.13 Halluzination aufdecken (Overlay-Steuerung)
-CREATE OR REPLACE FUNCTION public.set_hallucination_revealed(
+CREATE OR REPLACE FUNCTION public.nexttoken_set_hallucination_revealed(
   p_code text,
   p_pin text,
   p_round_id uuid,
@@ -1217,18 +1222,18 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
-  UPDATE public.rounds
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
+  UPDATE public.nexttoken_rounds
   SET hallucination_revealed = p_revealed, updated_at = now()
   WHERE id = p_round_id AND room_id = v_room.id;
-  RETURN public.get_room_snapshot(v_room.code, NULL, p_pin);
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
 END;
 $$;
 
 -- 4.14 Raum & alle Schülerdaten unwiderruflich löschen (DSGVO / Unterrichtsende)
-CREATE OR REPLACE FUNCTION public.delete_room(
+CREATE OR REPLACE FUNCTION public.nexttoken_delete_room(
   p_code text,
   p_pin text
 )
@@ -1238,10 +1243,10 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_room public.rooms;
+  v_room public.nexttoken_rooms;
 BEGIN
-  v_room := public.require_teacher_room(p_code, p_pin);
-  DELETE FROM public.rooms WHERE id = v_room.id;
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
+  DELETE FROM public.nexttoken_rooms WHERE id = v_room.id;
   RETURN jsonb_build_object('ok', true, 'deleted_code', v_room.code);
 END;
 $$;
@@ -1250,17 +1255,17 @@ $$;
 -- 5. Ausführungsrechte für den öffentlichen `anon`-Key freigeben
 -- ----------------------------------------------------------------------------
 
-GRANT EXECUTE ON FUNCTION public.create_room(text, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.verify_teacher_pin(text, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.join_room(text, text, text, uuid) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_room_snapshot(text, uuid, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.submit_word(text, uuid, uuid, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.cast_vote(text, uuid, uuid, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.update_room_settings(text, text, text, boolean, boolean) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.start_round(text, text, text, text, text, uuid, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.moderate_submission(text, text, uuid, boolean, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.set_round_status(text, text, uuid, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.set_wheel_scope(text, text, uuid, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.finalize_round_and_score(text, text, uuid, boolean, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.set_hallucination_revealed(text, text, uuid, boolean) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.delete_room(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_create_room(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_verify_teacher_pin(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_join_room(text, text, text, uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_get_room_snapshot(text, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_submit_word(text, uuid, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_cast_vote(text, uuid, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_update_room_settings(text, text, text, boolean, boolean) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_start_round(text, text, text, text, text, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_moderate_submission(text, text, uuid, boolean, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_set_round_status(text, text, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_set_wheel_scope(text, text, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_finalize_round_and_score(text, text, uuid, boolean, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_set_hallucination_revealed(text, text, uuid, boolean) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_delete_room(text, text) TO anon, authenticated;
