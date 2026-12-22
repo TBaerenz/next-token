@@ -1,0 +1,12 @@
+{
+  "name": "nexttoken",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NextToken – Interaktive Klassen-Webapp für Informatik Klasse 10 (Wie Sprachmodelle funktionieren – vom Token zur Halluzination)",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -e \"const fs=require('fs');if(!fs.existsSync('index.html'))throw new Error('index.html missing');console.log('NextToken static build OK');\"",
+    "lint": "node -e \"const fs=require('fs');const html=fs.readFileSync('index.html','utf8');const m=html.match(/<script>([\\s\\S]*?)<\\/script>/);if(!m)throw new Error('Missing inline script');new Function(m[1]);console.log('JS syntax OK');\""
+  }
+}

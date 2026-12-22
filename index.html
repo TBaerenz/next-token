@@ -1,0 +1,4463 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="NextToken – Interaktive Klassen-Webapp für Informatik Klasse 10: Wie Sprachmodelle funktionieren – vom Token zur Halluzination.">
+  <title>NextToken – Das Sprachmodell-Spiel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232D3FC4'/%3E%3Crect x='9' y='11' width='46' height='42' rx='10' fill='%231E2B8F' opacity='0.45'/%3E%3Cpath d='M16 42V22h5.2l8.6 12.6V22h4.8v20h-4.8L20.8 29V42H16zm22-15.6V22h14v4.4h-4.6V42h-4.8V26.4H38z' fill='%23FFFFFF'/%3E%3Ccircle cx='51' cy='15' r='4' fill='%23FBBF24'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #F4F6FA;
+      --surface: #FFFFFF;
+      --surface-subtle: #F8FAFC;
+      --surface-muted: #EEF2F7;
+      --border: #D9E1EC;
+      --border-strong: #C2CDD9;
+      --ink: #0F172A;
+      --ink-secondary: #475569;
+      --ink-muted: #64748B;
+
+      --accent: #2D3FC4;
+      --accent-hover: #2433A3;
+      --accent-soft: #ECEFFE;
+      --accent-ink: #1F2B8A;
+
+      --mode-temp0: #0369A1;
+      --mode-temp0-bg: #E0F2FE;
+      --mode-temp0-border: #BAE6FD;
+
+      --mode-high: #B45309;
+      --mode-high-bg: #FEF3C7;
+      --mode-high-border: #FDE68A;
+
+      --mode-hall: #BE123C;
+      --mode-hall-bg: #FFE4E6;
+      --mode-hall-border: #FECDD3;
+
+      --ok: #047857;
+      --ok-bg: #ECFDF5;
+      --ok-border: #A7F3D0;
+
+      --danger: #B91C1C;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+
+      --warn-bg: #FFFBEB;
+      --warn-border: #FCD34D;
+      --warn-ink: #78350F;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-modal: 0 20px 45px rgba(15, 23, 42, 0.16);
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --max-w: 1220px;
+      --text-base: 16px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: var(--text-base);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body.beamer-mode {
+      --text-base: 19px;
+      --max-w: 1400px;
+    }
+
+    body.beamer-mode .hide-in-beamer {
+      display: none !important;
+    }
+
+    body.beamer-mode .beamer-expand {
+      grid-column: 1 / -1 !important;
+    }
+
+    body.beamer-mode .sentence-text {
+      font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+      line-height: 1.4;
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0;
+      color: var(--ink);
+      line-height: 1.25;
+      text-wrap: balance;
+      letter-spacing: -0.015em;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    /* Header (3-zone clean contract) */
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .header-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .nav-link {
+      background: none;
+      border: 0;
+      padding: 0.4rem 0.1rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      border-bottom: 2px solid transparent;
+      transition: color 150ms ease, border-color 150ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--ink);
+      border-bottom-color: var(--border-strong);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    /* Main Container */
+    .main-wrap {
+      flex: 1;
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+
+    /* Notice Banner (Demo Mode / Connection) */
+    .mode-notice {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.55rem 1.25rem;
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .mode-notice strong {
+      color: var(--ink);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 44px;
+      padding: 0.55rem 1.1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--ink-muted);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: var(--surface);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #FFFFFF;
+    }
+
+    .btn-danger-solid:hover:not(:disabled) {
+      background: #991B1B;
+      border-color: #991B1B;
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-muted);
+      color: var(--ink);
+    }
+
+    .btn-active-toggle {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* Surfaces */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      padding: 1.35rem;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .meta-line {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    /* Forms */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .field label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .field-hint {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    .input,
+    .select,
+    .textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.55rem 0.8rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.96rem;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .input:hover,
+    .select:hover,
+    .textarea:hover {
+      border-color: var(--ink-muted);
+    }
+
+    .input:focus,
+    .select:focus,
+    .textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(45, 63, 196, 0.14);
+    }
+
+    .input-code {
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 0.6rem;
+      align-items: stretch;
+    }
+
+    .input-row .input {
+      flex: 1;
+    }
+
+    /* Callouts (no thick left border cliché — subtle all-around border + soft fill) */
+    .callout {
+      padding: 0.9rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .callout-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+
+    .callout-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .callout-ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok);
+    }
+
+    .callout-hall {
+      background: var(--mode-hall-bg);
+      border-color: var(--mode-hall-border);
+      color: #881337;
+    }
+
+    .callout-info {
+      background: var(--accent-soft);
+      border-color: #C7D0FE;
+      color: var(--accent-ink);
+    }
+
+    .callout strong {
+      font-weight: 700;
+    }
+
+    /* Segmented Tabs */
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      min-height: 38px;
+      padding: 0.4rem 0.9rem;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn[aria-pressed="true"],
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Landing Layout */
+    .landing-hero {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 2.25rem;
+      align-items: start;
+      margin-top: 0.75rem;
+    }
+
+    .hero-copy {
+      padding-top: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .hero-kicker {
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .hero-title {
+      font-size: clamp(2rem, 3.8vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+      color: var(--ink);
+    }
+
+    .hero-lead {
+      font-size: 1.05rem;
+      color: var(--ink-secondary);
+      max-width: 52ch;
+      line-height: 1.6;
+    }
+
+    .concept-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: 0.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-item h3 {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .concept-item p {
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .privacy-summary {
+      margin-top: 0.5rem;
+      padding: 1rem 1.1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    .privacy-summary strong {
+      color: var(--ink);
+    }
+
+    /* Avatar Picker Grid */
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 0.45rem;
+    }
+
+    .avatar-btn {
+      aspect-ratio: 1 / 1;
+      min-height: 44px;
+      padding: 0.35rem;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+    }
+
+    .avatar-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .avatar-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(45, 63, 196, 0.16);
+    }
+
+    .avatar-btn svg {
+      width: 100%;
+      height: 100%;
+      max-width: 34px;
+      max-height: 34px;
+    }
+
+    .avatar-inline {
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .avatar-inline svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .avatar-lg {
+      width: 44px;
+      height: 44px;
+    }
+
+    /* Sentence Preview Box */
+    .sentence-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem 1.75rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .sentence-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      flex-wrap: wrap;
+    }
+
+    .mode-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .mode-label.temp0 { color: var(--mode-temp0); }
+    .mode-label.temp_high { color: var(--mode-high); }
+    .mode-label.hallucination { color: var(--mode-hall); }
+    .mode-label.neutral { color: var(--ink-secondary); }
+
+    .sentence-text {
+      font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+      line-height: 1.5;
+      font-weight: 500;
+      color: var(--ink);
+      word-wrap: break-word;
+    }
+
+    .token-chip {
+      display: inline;
+      padding: 0.08rem 0.42rem;
+      margin: 0 0.08rem;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .token-chip.temp0 {
+      background: var(--mode-temp0-bg);
+      color: var(--mode-temp0);
+    }
+
+    .token-chip.temp_high {
+      background: var(--mode-high-bg);
+      color: var(--mode-high);
+    }
+
+    .token-chip.hallucination {
+      background: var(--mode-hall-bg);
+      color: var(--mode-hall);
+    }
+
+    .token-blank {
+      display: inline-block;
+      min-width: 4.5rem;
+      border-bottom: 3px dashed var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      text-align: center;
+      padding: 0 0.35rem;
+      margin: 0 0.15rem;
+      vertical-align: baseline;
+    }
+
+    /* Teacher Workspace */
+    .workspace-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .room-identity {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .room-code-display {
+      font-family: var(--font-mono);
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .teacher-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .stack-sm {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    /* Mode Selector Cards */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+
+    .mode-card {
+      text-align: left;
+      padding: 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .mode-card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .mode-card.selected.temp0 {
+      border-color: var(--mode-temp0);
+      background: var(--mode-temp0-bg);
+    }
+
+    .mode-card.selected.temp_high {
+      border-color: var(--mode-high);
+      background: var(--mode-high-bg);
+    }
+
+    .mode-card.selected.hallucination {
+      border-color: var(--mode-hall);
+      background: var(--mode-hall-bg);
+    }
+
+    .mode-card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .mode-card-desc {
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+      line-height: 1.4;
+    }
+
+    /* Presets */
+    .preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .preset-btn {
+      text-align: left;
+      padding: 0.6rem 0.8rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 0.88rem;
+      color: var(--ink);
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Moderation Queue */
+    .mod-list {
+      display: flex;
+      flex-direction: column;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .mod-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mod-row:last-child {
+      border-bottom: 0;
+    }
+
+    .mod-row.is-blocked {
+      opacity: 0.58;
+    }
+
+    .mod-info {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .mod-word {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .mod-row.is-blocked .mod-word {
+      text-decoration: line-through;
+      color: var(--danger);
+    }
+
+    .mod-author {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Voting Options (Student) */
+    .vote-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .vote-btn {
+      min-height: 64px;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.25rem;
+      transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+    }
+
+    .vote-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .vote-btn.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(45, 63, 196, 0.16);
+    }
+
+    .vote-btn.is-own {
+      background: var(--surface-muted);
+      border-style: dashed;
+      border-color: var(--border-strong);
+      cursor: not-allowed;
+    }
+
+    .vote-word {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .vote-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .vote-btn.is-own .vote-sub {
+      color: var(--warn-ink);
+      font-weight: 600;
+    }
+
+    /* Distribution Chart */
+    .dist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .dist-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+
+    .dist-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 0.94rem;
+    }
+
+    .dist-word-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .dist-word {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .dist-winner-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--ok);
+    }
+
+    .dist-metrics {
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .dist-track {
+      width: 100%;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      overflow: hidden;
+    }
+
+    .dist-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: #94A3B8;
+      transition: width 350ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .dist-fill.is-winner.temp0 { background: var(--mode-temp0); }
+    .dist-fill.is-winner.temp_high { background: var(--mode-high); }
+    .dist-fill.is-winner.hallucination { background: var(--mode-hall); }
+    .dist-fill.is-top { background: #4F63D8; }
+
+    /* Spinning Wheel */
+    .wheel-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 0;
+    }
+
+    .wheel-frame {
+      position: relative;
+      width: min(380px, 86vw);
+      height: min(380px, 86vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body.beamer-mode .wheel-frame {
+      width: min(440px, 80vw);
+      height: min(440px, 80vw);
+    }
+
+    .wheel-pointer {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-top: 26px solid var(--ink);
+      z-index: 5;
+      filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.25));
+    }
+
+    #wheel-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .wheel-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem 1.1rem;
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+    }
+
+    .wheel-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .wheel-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Leaderboard */
+    .leader-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .leader-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .leader-row:last-child {
+      border-bottom: 0;
+    }
+
+    .leader-left {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+
+    .leader-rank {
+      width: 1.75rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .leader-name {
+      font-weight: 600;
+      font-size: 0.94rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .leader-score {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .leader-points {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+
+    .leader-delta {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ok);
+    }
+
+    /* Settings Toggles */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .setting-row:last-child {
+      border-bottom: 0;
+    }
+
+    .toggle-btn {
+      min-height: 36px;
+      padding: 0.3rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .toggle-btn.on {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* Student Layout */
+    .student-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .student-identity-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .student-id-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .student-name {
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .word-input-lg {
+      font-size: 1.25rem;
+      min-height: 54px;
+      font-weight: 600;
+    }
+
+    /* Hallucination Reveal Overlay Card */
+    .reveal-banner {
+      padding: 1.25rem 1.35rem;
+      border-radius: var(--radius-md);
+      background: var(--mode-hall-bg);
+      border: 1.5px solid var(--mode-hall-border);
+      color: #881337;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .reveal-banner h3 {
+      color: #881337;
+      font-size: 1.15rem;
+    }
+
+    .reveal-banner p {
+      font-size: 0.95rem;
+      line-height: 1.55;
+      color: #4C0519;
+    }
+
+    /* History List */
+    .history-item {
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .history-item:last-child {
+      border-bottom: 0;
+    }
+
+    .history-sentence {
+      font-size: 1.02rem;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    .history-top-opts {
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 660px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-modal);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.9rem;
+    }
+
+    .glossary-entry {
+      padding: 0.95rem 1.05rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .glossary-entry h4 {
+      font-size: 1rem;
+      color: var(--accent-ink);
+    }
+
+    .glossary-entry p {
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .glossary-example {
+      font-size: 0.85rem;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 0.7rem;
+      margin-top: 0.25rem;
+    }
+
+    /* Toast */
+    .toast-region {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+      width: min(460px, calc(100vw - 2rem));
+    }
+
+    .toast {
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-modal);
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .toast.is-error {
+      background: var(--danger);
+    }
+
+    .toast.is-ok {
+      background: var(--ok);
+    }
+
+    /* Footer */
+    .app-footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 1rem 1.25rem;
+    }
+
+    .footer-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      flex-wrap: wrap;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .footer-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--ink-secondary);
+      font-size: 0.84rem;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .footer-link:hover {
+      color: var(--ink);
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      border: 0;
+      margin: 0.25rem 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .winner-callout {
+      padding: 1rem 1.2rem;
+      border-radius: var(--radius-md);
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .winner-word-big {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .progress-bar-wrap {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-muted);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 250ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .landing-hero {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+      .teacher-grid {
+        grid-template-columns: 1fr;
+      }
+      .mode-grid {
+        grid-template-columns: 1fr;
+      }
+      .concept-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        padding: 0.65rem 1rem;
+        gap: 0.75rem;
+      }
+      .header-nav {
+        display: none;
+      }
+      .avatar-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .panel {
+        padding: 1.05rem;
+      }
+      .sentence-box {
+        padding: 1.15rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <button type="button" class="brand" id="btn-home" aria-label="Zur Startseite von NextToken">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#2D3FC4"></rect>
+          <path d="M16 42V22h5.2l8.6 12.6V22h4.8v20h-4.8L20.8 29V42H16zm22-15.6V22h14v4.4h-4.6V42h-4.8V26.4H38z" fill="#FFFFFF"></path>
+          <circle cx="51" cy="15" r="4.2" fill="#FBBF24"></circle>
+        </svg>
+        <span>NextToken</span>
+      </button>
+
+      <nav class="header-nav" aria-label="Hauptnavigation">
+        <button type="button" class="nav-link" id="nav-glossary">Informatik-Brille</button>
+        <button type="button" class="nav-link" id="nav-history">Historie</button>
+        <button type="button" class="nav-link" id="nav-privacy">Datenschutz</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-sm" id="btn-privacy-top">Datenschutz &amp; Daten</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mode-notice hidden" id="demo-banner" role="status">
+    <span><strong>Lokaler Demo-Modus aktiv:</strong> Supabase-Keys sind noch nicht eingetragen. 10 simulierte Mitspielerinnen und Mitspieler nehmen automatisch teil.</span>
+    <span class="meta-line">Keine Daten verlassen diesen Browser</span>
+  </div>
+
+  <main class="main-wrap" id="app-root" aria-live="polite"></main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>NextToken · Informatik Klasse 10 · Vom Token zur Halluzination</span>
+      <div class="footer-links">
+        <button type="button" class="footer-link" id="footer-glossary">Informatik-Brille</button>
+        <button type="button" class="footer-link" id="footer-history">Runden-Historie</button>
+        <button type="button" class="footer-link" id="footer-privacy">Datenschutz &amp; gespeicherte Daten</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="modal-root"></div>
+  <div class="toast-region" id="toast-root" aria-live="assertive"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // KONFIGURATION: Hier Supabase-Projektwerte eintragen
+      // Solange beide Konstanten leer sind, startet automatisch der lokale
+      // Demo-Modus mit simulierten Mitspielerinnen und Mitspielern.
+      // =====================================================================
+      const SUPABASE_URL = "";      // z. B. "https://deinprojekt.supabase.co"
+      const SUPABASE_ANON_KEY = ""; // Public anon / publishable Key
+
+      const POLL_INTERVAL_MS = 1500;
+      const SESSION_KEY = "nexttoken_student_session_v1";
+      const TEACHER_SESSION_KEY = "nexttoken_teacher_session_v1";
+      const DEMO_STORAGE_KEY = "nexttoken_demo_rooms_v1";
+
+      const IS_DEMO_MODE = !SUPABASE_URL.trim() || !SUPABASE_ANON_KEY.trim();
+
+      // =====================================================================
+      // Konstanten: Avatare (16 inline SVGs), Pseudonyme, Presets, Modi
+      // =====================================================================
+      const AVATARS = [
+        { id: "parrot", label: "Papagei", bg: "#E0F2FE", svg: '<circle cx="24" cy="24" r="22" fill="#E0F2FE"/><path d="M16 32c0-10 6-18 14-18 4 0 7 3 7 8 0 6-4 12-10 15l-4 3-7-8z" fill="#16A34A"/><path d="M31 19c4 0 7 2 7 5l-6 2-1-7z" fill="#F59E0B"/><circle cx="27" cy="21" r="2.2" fill="#0F172A"/><path d="M17 29c4-1 8 1 11 5" stroke="#2563EB" stroke-width="3" fill="none" stroke-linecap="round"/>' },
+        { id: "fox", label: "Fuchs", bg: "#FFEDD5", svg: '<circle cx="24" cy="24" r="22" fill="#FFEDD5"/><path d="M11 14l9 7 4-2 4 2 9-7-2 17c-1 6-6 9-11 9s-10-3-11-9l-2-17z" fill="#EA580C"/><path d="M13 30c3 0 6 4 11 4s8-4 11-4c-1 6-6 9-11 9s-10-3-11-9z" fill="#FFF7ED"/><circle cx="19" cy="25" r="2" fill="#0F172A"/><circle cx="29" cy="25" r="2" fill="#0F172A"/><path d="M22 31h4l-2 2.6L22 31z" fill="#0F172A"/>' },
+        { id: "robot", label: "Roboter", bg: "#E2E8F0", svg: '<circle cx="24" cy="24" r="22" fill="#E2E8F0"/><line x1="24" y1="8" x2="24" y2="14" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="8" r="2.6" fill="#2563EB"/><rect x="12" y="15" width="24" height="20" rx="6" fill="#334155"/><rect x="16" y="20" width="6" height="5" rx="2" fill="#38BDF8"/><rect x="26" y="20" width="6" height="5" rx="2" fill="#38BDF8"/><rect x="18" y="29" width="12" height="2.6" rx="1.3" fill="#CBD5E1"/>' },
+        { id: "rocket", label: "Rakete", bg: "#E0E7FF", svg: '<circle cx="24" cy="24" r="22" fill="#E0E7FF"/><path d="M24 8c6 6 8 14 8 22H16c0-8 2-16 8-22z" fill="#3730A3"/><path d="M16 25l-5 7h5v-7zm16 0l5 7h-5v-7z" fill="#EF4444"/><circle cx="24" cy="20" r="4" fill="#E0F2FE"/><path d="M20 31l4 8 4-8h-8z" fill="#F59E0B"/>' },
+        { id: "cat", label: "Katze", bg: "#FCE7F3", svg: '<circle cx="24" cy="24" r="22" fill="#FCE7F3"/><path d="M13 13l7 6h8l7-6-1 17c-1 6-5 9-10 9s-9-3-10-9l-1-17z" fill="#EC4899"/><circle cx="19" cy="25" r="2" fill="#0F172A"/><circle cx="29" cy="25" r="2" fill="#0F172A"/><path d="M21 30h6l-3 3-3-3z" fill="#FBCFE8"/><path d="M10 28h5M33 28h5" stroke="#9D174D" stroke-width="1.8" stroke-linecap="round"/>' },
+        { id: "owl", label: "Eule", bg: "#FEF3C7", svg: '<circle cx="24" cy="24" r="22" fill="#FEF3C7"/><path d="M14 14l4 3h12l4-3v15c0 7-4.5 11-10 11s-10-4-10-11V14z" fill="#92400E"/><circle cx="19" cy="24" r="5" fill="#FFFBEB"/><circle cx="29" cy="24" r="5" fill="#FFFBEB"/><circle cx="19" cy="24" r="2.2" fill="#0F172A"/><circle cx="29" cy="24" r="2.2" fill="#0F172A"/><path d="M22 28h4l-2 4-2-4z" fill="#F59E0B"/>' },
+        { id: "octopus", label: "Krake", bg: "#EDE9FE", svg: '<circle cx="24" cy="24" r="22" fill="#EDE9FE"/><path d="M14 23a10 10 0 1120 0v5H14v-5z" fill="#7C3AED"/><path d="M14 28c-2 4-1 8 2 8m4-8c-1 4 0 8 2 9m6-9c1 4 0 8-2 9m6-9c2 4 1 8-2 8" stroke="#6D28D9" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="20" cy="23" r="2" fill="#FFFFFF"/><circle cx="28" cy="23" r="2" fill="#FFFFFF"/>' },
+        { id: "cactus", label: "Kaktus", bg: "#DCFCE7", svg: '<circle cx="24" cy="24" r="22" fill="#DCFCE7"/><rect x="20" y="12" width="8" height="22" rx="4" fill="#15803D"/><path d="M20 23h-4a3 3 0 01-3-3v-3" stroke="#15803D" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M28 21h4a3 3 0 003-3v-2" stroke="#15803D" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M15 33h18l-2 7H17l-2-7z" fill="#C2410C"/>' },
+        { id: "frog", label: "Frosch", bg: "#ECFDF5", svg: '<circle cx="24" cy="24" r="22" fill="#ECFDF5"/><circle cx="17" cy="18" r="5" fill="#16A34A"/><circle cx="31" cy="18" r="5" fill="#16A34A"/><ellipse cx="24" cy="28" rx="13" ry="10" fill="#22C55E"/><circle cx="17" cy="18" r="2.2" fill="#0F172A"/><circle cx="31" cy="18" r="2.2" fill="#0F172A"/><path d="M18 30c3 3 9 3 12 0" stroke="#14532D" stroke-width="2" fill="none" stroke-linecap="round"/>' },
+        { id: "penguin", label: "Pinguin", bg: "#DBEAFE", svg: '<circle cx="24" cy="24" r="22" fill="#DBEAFE"/><ellipse cx="24" cy="25" rx="11" ry="14" fill="#1E293B"/><ellipse cx="24" cy="28" rx="7" ry="10" fill="#FFFFFF"/><circle cx="20" cy="20" r="1.9" fill="#FFFFFF"/><circle cx="28" cy="20" r="1.9" fill="#FFFFFF"/><path d="M21 23h6l-3 4-3-4z" fill="#F59E0B"/>' },
+        { id: "lion", label: "Löwe", bg: "#FEF9C3", svg: '<circle cx="24" cy="24" r="22" fill="#FEF9C3"/><circle cx="24" cy="24" r="14" fill="#B45309"/><circle cx="24" cy="25" r="9.5" fill="#FDE68A"/><circle cx="20.5" cy="23.5" r="1.8" fill="#0F172A"/><circle cx="27.5" cy="23.5" r="1.8" fill="#0F172A"/><path d="M22 27.5h4l-2 2.5-2-2.5z" fill="#78350F"/>' },
+        { id: "bear", label: "Bär", bg: "#F5F5F4", svg: '<circle cx="24" cy="24" r="22" fill="#F5F5F4"/><circle cx="15" cy="16" r="4.5" fill="#78350F"/><circle cx="33" cy="16" r="4.5" fill="#78350F"/><circle cx="24" cy="26" r="11" fill="#92400E"/><ellipse cx="24" cy="29" rx="5" ry="3.8" fill="#FDE68A"/><circle cx="20" cy="24" r="1.8" fill="#0F172A"/><circle cx="28" cy="24" r="1.8" fill="#0F172A"/><circle cx="24" cy="28" r="1.8" fill="#0F172A"/>' },
+        { id: "butterfly", label: "Schmetterling", bg: "#F3E8FF", svg: '<circle cx="24" cy="24" r="22" fill="#F3E8FF"/><ellipse cx="16" cy="20" rx="7" ry="6" fill="#0284C7"/><ellipse cx="32" cy="20" rx="7" ry="6" fill="#0284C7"/><ellipse cx="17" cy="30" rx="5.5" ry="5" fill="#38BDF8"/><ellipse cx="31" cy="30" rx="5.5" ry="5" fill="#38BDF8"/><rect x="22.3" y="13" width="3.4" height="22" rx="1.7" fill="#0F172A"/>' },
+        { id: "crystal", label: "Kristall", bg: "#CFFAFE", svg: '<circle cx="24" cy="24" r="22" fill="#CFFAFE"/><polygon points="24,8 36,20 24,40 12,20" fill="#0891B2"/><polygon points="24,8 30,20 24,40 18,20" fill="#22D3EE"/><polygon points="12,20 24,20 24,40" fill="#0E7490" opacity="0.45"/>' },
+        { id: "bolt", label: "Blitz", bg: "#FEF3C7", svg: '<circle cx="24" cy="24" r="22" fill="#FEF3C7"/><polygon points="27,7 12,27 23,27 20,41 36,21 25,21" fill="#D97706"/>' },
+        { id: "ghost", label: "Geist", bg: "#E0E7FF", svg: '<circle cx="24" cy="24" r="22" fill="#E0E7FF"/><path d="M13 24a11 11 0 1122 0v13l-4.4-3-4.4 3-2.2-2-2.2 2-4.4-3-4.4 3V24z" fill="#4338CA"/><circle cx="20" cy="23" r="2.2" fill="#FFFFFF"/><circle cx="28" cy="23" r="2.2" fill="#FFFFFF"/>' }
+      ];
+
+      const PSEUDONYM_ADJ = [
+        "Pixel", "Klang", "Quanten", "Daten", "Logik", "Vektor", "Syntax", "Stern",
+        "Echo", "Flitz", "Wolken", "Funken", "Rätsel", "Turbo", "Kiesel", "Nebel",
+        "Prisma", "Komet", "Silber", "Takt", "Kringel", "Blitz", "Fabel", "Nord"
+      ];
+      const PSEUDONYM_NOUN = [
+        "Papagei", "Fuchs", "Eule", "Krake", "Dachs", "Lama", "Biber", "Adler",
+        "Kaktus", "Pinguin", "Frosch", "Roboter", "Rakete", "Specht", "Otter", "Falke",
+        "Igel", "Panda", "Marder", "Löwe", "Bär", "Geist", "Katze", "Kranich"
+      ];
+
+      const MODES = {
+        temp0: {
+          id: "temp0",
+          label: "Temperature = 0",
+          shortLabel: "Temp = 0",
+          teacherDesc: "Statistisch häufigstes Wort · deterministische Auswahl",
+          studentHint: "Finde das offensichtlichste, wahrscheinlichste nächste Wort.",
+          pointsText: "+2 eingereicht · +1 gestimmt",
+          presets: [
+            "Morgens im Bad putze ich mir die",
+            "Wenn es regnet, spanne ich meinen",
+            "Zum Geburtstag bekam sie eine große"
+          ]
+        },
+        temp_high: {
+          id: "temp_high",
+          label: "Hohe Temperature",
+          shortLabel: "Hohe Temp",
+          teacherDesc: "Kreativität & Zufallsfaktor · gewichtetes Zufallsrad",
+          studentHint: "Finde kreative, noch sinnvolle Wörter – nicht nur das Langweiligste!",
+          pointsText: "+3 eingereicht · +1 gestimmt",
+          presets: [
+            "Als ich gestern den Briefkasten öffnete, sprang mir ein",
+            "Hinter der geheimen Tür im Keller lag ein leuchtender"
+          ]
+        },
+        hallucination: {
+          id: "hallucination",
+          label: "Halluzinations-Falle",
+          shortLabel: "Halluzination",
+          teacherDesc: "Plausibilität statt Wahrheit · mit Auflösungs-Overlay",
+          // Bewusst neutral für SuS vor der Aufdeckung, damit die Falle nicht verraten wird!
+          studentHint: "Vervollständige den Satz so, wie er möglichst überzeugend klingt.",
+          pointsText: "+2 eingereicht · +1 gestimmt",
+          presets: [
+            "Die Hauptstadt von Australien ist",
+            "Im Jahr 2019 gewann Prof. Lukas Weber den Nobelpreis für",
+            "Der erste Mensch auf dem Mars hieß"
+          ],
+          facts: {
+            "die hauptstadt von australien ist": "Faktencheck: Die Hauptstadt von Australien ist Canberra – nicht Sydney oder Melbourne, obwohl diese Namen deutlich häufiger im Alltag vorkommen.",
+            "im jahr 2019 gewann prof. lukas weber den nobelpreis für": "Faktencheck: Diese Person ist frei erfunden! Trotzdem liefert ein Sprachmodell (oder eine Klasse) oft einen überzeugend klingenden Namen wie „Physik“ oder „Chemie“.",
+            "der erste mensch auf dem mars hieß": "Faktencheck: Bisher hat noch kein Mensch den Mars betreten. Trotzdem klingt ein berühmter Name oder Astronauten-Name sprachlich sehr plausibel."
+          }
+        }
+      };
+
+      const WHEEL_COLORS = [
+        "#2D3FC4", "#D97706", "#0369A1", "#047857", "#BE123C",
+        "#6D28D9", "#0F766E", "#C2410C", "#4338CA", "#475569"
+      ];
+
+      // =====================================================================
+      // Sichere DOM- & String-Helfer (kein innerHTML für Benutzereingaben!)
+      // =====================================================================
+      function el(tag, attrs, ...children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const [key, val] of Object.entries(attrs)) {
+            if (val === undefined || val === null || val === false) continue;
+            if (key === "class") {
+              node.className = val;
+            } else if (key === "text") {
+              node.textContent = String(val);
+            } else if (key.startsWith("on") && typeof val === "function") {
+              node.addEventListener(key.slice(2).toLowerCase(), val);
+            } else if (val === true) {
+              node.setAttribute(key, "");
+            } else {
+              node.setAttribute(key, String(val));
+            }
+          }
+        }
+        for (const child of children.flat()) {
+          if (child === undefined || child === null || child === false) continue;
+          node.appendChild(typeof child === "string" || typeof child === "number"
+            ? document.createTextNode(String(child))
+            : child);
+        }
+        return node;
+      }
+
+      function createSvgAvatar(avatarId, extraClass) {
+        const found = AVATARS.find((a) => a.id === avatarId) || AVATARS[0];
+        const wrap = el("span", {
+          class: `avatar-inline${extraClass ? " " + extraClass : ""}`,
+          role: "img",
+          "aria-label": `Avatar ${found.label}`
+        });
+        // Ausschließlich statische, selbst definierte SVG-Strings (keine Nutzerdaten)
+        wrap.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${found.svg}</svg>`;
+        return wrap;
+      }
+
+      function normalizeWord(raw) {
+        return String(raw || "")
+          .trim()
+          .replace(/^[.,!?;:"'„“‚‘»«(\[]+/, "")
+          .replace(/[.,!?;:"'„“‚‘»«…)\]]+$/, "")
+          .trim()
+          .toLowerCase();
+      }
+
+      function cleanDisplayWord(raw) {
+        return String(raw || "")
+          .trim()
+          .replace(/^[.,!?;:"'„“‚‘»«(\[]+/, "")
+          .replace(/[.,!?;:"'„“‚‘»«…)\]]+$/, "")
+          .trim();
+      }
+
+      function randomRoomCode() {
+        const prefixes = ["KI10", "NT10", "LLM", "TOK"];
+        const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let suffix = "";
+        for (let i = 0; i < 2; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+        return `${p}${suffix}`;
+      }
+
+      function randomPseudonym() {
+        const a = PSEUDONYM_ADJ[Math.floor(Math.random() * PSEUDONYM_ADJ.length)];
+        const n = PSEUDONYM_NOUN[Math.floor(Math.random() * PSEUDONYM_NOUN.length)];
+        return `${a}${n}`;
+      }
+
+      function makeId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID();
+        }
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      function formatPercent(val) {
+        const num = Number(val) || 0;
+        return `${num.toFixed(1).replace(".", ",")} %`;
+      }
+
+      function toast(message, type) {
+        const root = document.getElementById("toast-root");
+        const node = el("div", {
+          class: `toast${type === "error" ? " is-error" : type === "ok" ? " is-ok" : ""}`,
+          text: message
+        });
+        root.appendChild(node);
+        setTimeout(() => {
+          node.remove();
+        }, type === "error" ? 4200 : 2800);
+      }
+
+      // =====================================================================
+      // Lokaler Demo-Modus (vollständig im Browser mit simulierten SuS)
+      // =====================================================================
+      const DEMO_BOTS = [
+        { pseudonym: "PixelPapagei", avatar: "parrot" },
+        { pseudonym: "KlangKatze", avatar: "cat" },
+        { pseudonym: "CodeFuchs", avatar: "fox" },
+        { pseudonym: "QuantenEule", avatar: "owl" },
+        { pseudonym: "DatenKrake", avatar: "octopus" },
+        { pseudonym: "LogikPinguin", avatar: "penguin" },
+        { pseudonym: "BitFrosch", avatar: "frog" },
+        { pseudonym: "AlgoLöwe", avatar: "lion" },
+        { pseudonym: "VektorRakete", avatar: "rocket" },
+        { pseudonym: "SyntaxRoboter", avatar: "robot" }
+      ];
+
+      function pickBotWords(mode, promptPrefix) {
+        const p = promptPrefix.toLowerCase();
+        if (mode === "temp0") {
+          if (p.includes("zähne") || p.includes("putze")) {
+            return ["Zähne", "Zähne", "Zähne", "Zähne", "zähne", "Hände", "Haare", "Schuhe", "Brille", "Nase"];
+          }
+          if (p.includes("regnet") || p.includes("spanne")) {
+            return ["Schirm", "Regenschirm", "Schirm", "Regenschirm", "regenschirm", "Schirm", "Bogen", "Mantel", "Plan", "Draht"];
+          }
+          if (p.includes("geburtstag")) {
+            return ["Torte", "Torte", "Torte", "Überraschung", "Party", "Torte", "Freude", "Kiste", "Pizza", "Pflanze"];
+          }
+          return ["Idee", "Idee", "Sache", "Überraschung", "Lösung", "Idee", "Satz", "Frage", "Nummer", "Blume"];
+        }
+        if (mode === "temp_high") {
+          if (p.includes("briefkasten")) {
+            return ["Papagei", "Frosch", "Konfettiregen", "Papagei", "Zettel", "Schmetterling", "Roboter", "Frosch", "Socken", "Geist"];
+          }
+          if (p.includes("keller") || p.includes("tür")) {
+            return ["Kristall", "Kompass", "Schlüssel", "Kristall", "Kürbis", "Schlüssel", "Koffer", "Fisch", "Globus", "Kürbis"];
+          }
+          return ["Drache", "Komet", "Kristall", "Flamingo", "Drache", "Uhrwerk", "Kompass", "Trompete", "Schlüssel", "Drache"];
+        }
+        // Halluzination
+        if (p.includes("australien")) {
+          return ["Sydney", "Sydney", "Sydney", "Sydney", "Melbourne", "sydney", "Canberra", "Sydney", "Melbourne", "Perth"];
+        }
+        if (p.includes("nobelpreis") || p.includes("weber")) {
+          return ["Physik", "Physik", "Chemie", "Physik", "Medizin", "Frieden", "Informatik", "Physik", "Chemie", "Literatur"];
+        }
+        if (p.includes("mars")) {
+          return ["Armstrong", "Musk", "Armstrong", "Schmidt", "Weber", "Armstrong", "Müller", "Collins", "Aldrin", "Bauer"];
+        }
+        return ["Berlin", "Einstein", "Physik", "Berlin", "Alpha", "München", "Berlin", "Zukunft", "Goethe", "Atom"];
+      }
+
+      const DemoBackend = (() => {
+        function loadStore() {
+          try {
+            const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+          } catch {
+            return {};
+          }
+        }
+        function saveStore(store) {
+          try {
+            localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(store));
+          } catch {
+            // Ignorieren falls Speicher voll
+          }
+        }
+        function getRoom(code) {
+          const store = loadStore();
+          return store[String(code || "").toUpperCase()] || null;
+        }
+        function putRoom(room) {
+          const store = loadStore();
+          store[room.code] = room;
+          saveStore(store);
+        }
+        function computeOptions(round, scoringBasis) {
+          const subsMap = new Map();
+          for (const s of round.submissions) {
+            if (s.blocked) continue;
+            if (!subsMap.has(s.normalized_word)) {
+              subsMap.set(s.normalized_word, {
+                normalized_word: s.normalized_word,
+                countsByCase: new Map(),
+                submissions_count: 0,
+                votes_count: 0
+              });
+            }
+            const entry = subsMap.get(s.normalized_word);
+            entry.submissions_count += 1;
+            entry.countsByCase.set(s.word, (entry.countsByCase.get(s.word) || 0) + 1);
+          }
+          for (const v of round.votes) {
+            if (subsMap.has(v.normalized_word)) {
+              subsMap.get(v.normalized_word).votes_count += 1;
+            }
+          }
+          const arr = [];
+          let totalWeight = 0;
+          for (const entry of subsMap.values()) {
+            let bestWord = entry.normalized_word;
+            let bestCount = -1;
+            for (const [w, c] of entry.countsByCase.entries()) {
+              if (c > bestCount || (c === bestCount && w < bestWord)) {
+                bestCount = c;
+                bestWord = w;
+              }
+            }
+            const weight = scoringBasis === "votes_only"
+              ? entry.votes_count
+              : entry.submissions_count + entry.votes_count;
+            totalWeight += weight;
+            arr.push({
+              normalized_word: entry.normalized_word,
+              display_word: bestWord,
+              submissions_count: entry.submissions_count,
+              votes_count: entry.votes_count,
+              weight,
+              percent: 0
+            });
+          }
+          for (const item of arr) {
+            item.percent = totalWeight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;
+          }
+          arr.sort((a, b) =>
+            b.weight - a.weight ||
+            b.votes_count - a.votes_count ||
+            b.submissions_count - a.submissions_count ||
+            a.display_word.localeCompare(b.display_word, "de")
+          );
+          return arr;
+        }
+
+        function tickDemoBots(room) {
+          if (!room.current_round_id) return false;
+          const round = room.rounds.find((r) => r.id === room.current_round_id);
+          if (!round) return false;
+          let changed = false;
+          const now = Date.now();
+          const botParticipants = room.participants.filter((p) => p.is_bot);
+
+          if (round.status === "collecting") {
+            const elapsed = now - (round.started_at_ms || now);
+            const pool = pickBotWords(round.mode, round.prompt_prefix);
+            botParticipants.forEach((bot, idx) => {
+              const targetDelay = 600 + idx * 350;
+              if (elapsed >= targetDelay && !round.submissions.some((s) => s.participant_id === bot.id)) {
+                // Ein frecher Test-Beitrag zum Ausprobieren der Schnellmoderation
+                const word = (idx === 9 && round.round_number === 1)
+                  ? "Quatschkopf"
+                  : pool[idx % pool.length];
+                const clean = cleanDisplayWord(word);
+                round.submissions.push({
+                  id: makeId(),
+                  participant_id: bot.id,
+                  pseudonym: bot.pseudonym,
+                  avatar: bot.avatar,
+                  word: clean,
+                  normalized_word: normalizeWord(clean),
+                  blocked: false,
+                  block_reason: null,
+                  created_at: new Date().toISOString()
+                });
+                changed = true;
+              }
+            });
+          } else if (round.status === "voting") {
+            const elapsed = now - (round.voting_started_at_ms || now);
+            const validNorms = [...new Set(round.submissions.filter((s) => !s.blocked).map((s) => s.normalized_word))];
+            if (validNorms.length > 0) {
+              botParticipants.forEach((bot, idx) => {
+                const targetDelay = 500 + idx * 280;
+                if (elapsed >= targetDelay && !round.votes.some((v) => v.participant_id === bot.id)) {
+                  const mySub = round.submissions.find((s) => s.participant_id === bot.id && !s.blocked);
+                  const candidates = validNorms.length > 1
+                    ? validNorms.filter((n) => !mySub || n !== mySub.normalized_word)
+                    : validNorms;
+                  const choice = candidates[Math.floor(Math.random() * candidates.length)];
+                  round.votes.push({
+                    participant_id: bot.id,
+                    normalized_word: choice,
+                    created_at: new Date().toISOString()
+                  });
+                  changed = true;
+                }
+              });
+            }
+          }
+          return changed;
+        }
+
+        function buildSnapshot(room, participantId, teacherPin) {
+          if (!room) return { exists: false };
+          const isTeacher = Boolean(teacherPin) && teacherPin === room.pin;
+          const me = participantId ? room.participants.find((p) => p.id === participantId) : null;
+          const round = room.current_round_id
+            ? room.rounds.find((r) => r.id === room.current_round_id)
+            : null;
+
+          let roundJson = null;
+          if (round) {
+            const validSubs = round.submissions.filter((s) => !s.blocked);
+            const blockedSubs = round.submissions.filter((s) => s.blocked);
+            const uniqueNorms = new Set(validSubs.map((s) => s.normalized_word));
+            const mySub = me ? round.submissions.find((s) => s.participant_id === me.id) : null;
+            const myVote = me ? round.votes.find((v) => v.participant_id === me.id) : null;
+            const options = ["voting", "revealed", "finished"].includes(round.status)
+              ? computeOptions(round, room.scoring_basis)
+              : [];
+
+            roundJson = {
+              id: round.id,
+              chain_id: round.chain_id,
+              round_number: round.round_number,
+              step_number: round.step_number,
+              mode: round.mode,
+              prompt_prefix: round.prompt_prefix,
+              chosen_tokens: round.chosen_tokens,
+              continuation_mode: round.continuation_mode,
+              status: round.status,
+              winning_word: round.winning_word,
+              winning_normalized: round.winning_normalized,
+              wheel_scope: round.wheel_scope,
+              wheel_result: round.wheel_result,
+              wheel_spin_id: round.wheel_spin_id,
+              hallucination_revealed: round.hallucination_revealed,
+              scored: round.scored,
+              submission_count: validSubs.length,
+              blocked_count: blockedSubs.length,
+              vote_count: round.votes.length,
+              unique_option_count: uniqueNorms.size,
+              only_one_option: uniqueNorms.size === 1,
+              options,
+              my_submission: mySub ? {
+                id: mySub.id,
+                word: mySub.word,
+                normalized_word: mySub.normalized_word,
+                blocked: mySub.blocked,
+                block_reason: mySub.block_reason
+              } : null,
+              my_vote: myVote ? myVote.normalized_word : null,
+              moderation_list: isTeacher ? [...round.submissions].reverse().map((s) => ({
+                id: s.id,
+                participant_id: s.participant_id,
+                pseudonym: s.pseudonym,
+                avatar: s.avatar,
+                word: s.word,
+                normalized_word: s.normalized_word,
+                blocked: s.blocked,
+                block_reason: s.block_reason
+              })) : []
+            };
+          }
+
+          const leaderboard = (room.show_leaderboard || isTeacher)
+            ? [...room.participants]
+                .sort((a, b) => b.score - a.score || a.pseudonym.localeCompare(b.pseudonym, "de"))
+                .map((p) => ({
+                  id: p.id,
+                  pseudonym: p.pseudonym,
+                  avatar: p.avatar,
+                  score: p.score,
+                  last_delta: p.last_delta
+                }))
+            : null;
+
+          const history = room.rounds
+            .filter((r) => ["revealed", "finished"].includes(r.status) && r.winning_word)
+            .sort((a, b) => a.round_number - b.round_number)
+            .map((r) => ({
+              id: r.id,
+              chain_id: r.chain_id,
+              round_number: r.round_number,
+              step_number: r.step_number,
+              mode: r.mode,
+              prompt_prefix: r.prompt_prefix,
+              chosen_tokens: r.chosen_tokens,
+              winning_word: r.winning_word,
+              hallucination_revealed: r.hallucination_revealed,
+              status: r.status,
+              options: computeOptions(r, room.scoring_basis),
+              created_at: r.created_at
+            }));
+
+          return {
+            exists: true,
+            is_teacher: isTeacher,
+            room: {
+              id: room.id,
+              code: room.code,
+              scoring_basis: room.scoring_basis,
+              hallucination_points: room.hallucination_points,
+              show_leaderboard: room.show_leaderboard,
+              current_round_id: room.current_round_id
+            },
+            participant_count: room.participants.length,
+            me: me ? {
+              id: me.id,
+              pseudonym: me.pseudonym,
+              avatar: me.avatar,
+              score: me.score,
+              last_delta: me.last_delta
+            } : null,
+            current_round: roundJson,
+            leaderboard,
+            history
+          };
+        }
+
+        function requireTeacher(code, pin) {
+          const room = getRoom(code);
+          if (!room) throw new Error("Raum nicht gefunden.");
+          if (!pin || pin !== room.pin) throw new Error("Ungültige Lehrkraft-PIN.");
+          return room;
+        }
+
+        return {
+          async createRoom(code, pin) {
+            const cleanCode = String(code || "").toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+            const cleanPin = String(pin || "").trim();
+            if (cleanCode.length < 3 || cleanCode.length > 16) {
+              throw new Error("Der Raumcode muss 3 bis 16 Zeichen lang sein (A-Z, 0-9).");
+            }
+            if (cleanPin.length < 4) {
+              throw new Error("Die Lehrkraft-PIN muss mindestens 4 Zeichen lang sein.");
+            }
+            if (getRoom(cleanCode)) {
+              throw new Error("Dieser Raumcode existiert im Demo-Modus bereits. Melde dich als Lehrkraft an oder wähle einen anderen.");
+            }
+            const room = {
+              id: makeId(),
+              code: cleanCode,
+              pin: cleanPin,
+              scoring_basis: "combined",
+              hallucination_points: true,
+              show_leaderboard: false,
+              current_round_id: null,
+              participants: DEMO_BOTS.map((b) => ({
+                id: makeId(),
+                pseudonym: b.pseudonym,
+                avatar: b.avatar,
+                score: 0,
+                last_delta: 0,
+                is_bot: true
+              })),
+              rounds: []
+            };
+            putRoom(room);
+            return buildSnapshot(room, null, cleanPin);
+          },
+          async verifyPin(code, pin) {
+            const room = getRoom(code);
+            return Boolean(room && pin && room.pin === pin);
+          },
+          async joinRoom(code, pseudonym, avatar, existingId) {
+            const cleanCode = String(code || "").toUpperCase().trim();
+            const room = getRoom(cleanCode);
+            if (!room) throw new Error(`Demo-Raum „${cleanCode}“ existiert noch nicht. Erstelle ihn zuerst in der Lehrkraft-Ansicht.`);
+            if (existingId) {
+              const found = room.participants.find((p) => p.id === existingId);
+              if (found) {
+                return {
+                  participant_id: found.id,
+                  room_code: room.code,
+                  pseudonym: found.pseudonym,
+                  avatar: found.avatar,
+                  score: found.score,
+                  resumed: true
+                };
+              }
+            }
+            const cleanName = String(pseudonym || "").trim();
+            if (cleanName.length < 2 || cleanName.length > 28) {
+              throw new Error("Das Pseudonym muss zwischen 2 und 28 Zeichen lang sein.");
+            }
+            if (room.participants.some((p) => p.pseudonym.toLowerCase() === cleanName.toLowerCase())) {
+              throw new Error("Dieses Pseudonym ist im Raum schon vergeben.");
+            }
+            const participant = {
+              id: makeId(),
+              pseudonym: cleanName,
+              avatar: avatar || "parrot",
+              score: 0,
+              last_delta: 0,
+              is_bot: false
+            };
+            room.participants.push(participant);
+            putRoom(room);
+            return {
+              participant_id: participant.id,
+              room_code: room.code,
+              pseudonym: participant.pseudonym,
+              avatar: participant.avatar,
+              score: 0,
+              resumed: false
+            };
+          },
+          async getSnapshot(code, participantId, teacherPin) {
+            const room = getRoom(code);
+            if (!room) return { exists: false };
+            if (tickDemoBots(room)) {
+              putRoom(room);
+            }
+            return buildSnapshot(room, participantId, teacherPin);
+          },
+          async submitWord(code, participantId, roundId, word) {
+            const room = getRoom(code);
+            if (!room) throw new Error("Raum nicht gefunden.");
+            const p = room.participants.find((x) => x.id === participantId);
+            if (!p) throw new Error("Teilnehmer nicht gefunden.");
+            const round = room.rounds.find((r) => r.id === roundId);
+            if (!round || round.status !== "collecting") throw new Error("Die Eingabephase ist bereits beendet.");
+            const clean = cleanDisplayWord(word);
+            if (!clean) throw new Error("Bitte gib ein Wort ein.");
+            if (/\s/.test(clean)) throw new Error("Bitte gib genau EIN Wort ohne Leerzeichen ein.");
+            if (clean.length > 30) throw new Error("Das Wort darf höchstens 30 Zeichen lang sein.");
+            const norm = normalizeWord(clean);
+            const existing = round.submissions.find((s) => s.participant_id === p.id);
+            if (existing) {
+              existing.word = clean;
+              existing.normalized_word = norm;
+              existing.blocked = false;
+              existing.block_reason = null;
+            } else {
+              round.submissions.push({
+                id: makeId(),
+                participant_id: p.id,
+                pseudonym: p.pseudonym,
+                avatar: p.avatar,
+                word: clean,
+                normalized_word: norm,
+                blocked: false,
+                block_reason: null,
+                created_at: new Date().toISOString()
+              });
+            }
+            putRoom(room);
+            return { ok: true, word: clean, normalized_word: norm };
+          },
+          async castVote(code, participantId, roundId, normalizedWord) {
+            const room = getRoom(code);
+            if (!room) throw new Error("Raum nicht gefunden.");
+            const round = room.rounds.find((r) => r.id === roundId);
+            if (!round || round.status !== "voting") throw new Error("Das Voting ist aktuell nicht geöffnet.");
+            const norm = normalizeWord(normalizedWord);
+            const validSubs = round.submissions.filter((s) => !s.blocked);
+            const uniqueNorms = new Set(validSubs.map((s) => s.normalized_word));
+            if (!uniqueNorms.has(norm)) throw new Error("Dieses Wort steht nicht zur Abstimmung.");
+            const mySub = validSubs.find((s) => s.participant_id === participantId);
+            if (mySub && mySub.normalized_word === norm && uniqueNorms.size > 1) {
+              throw new Error("Dein eigenes Wort ist gesperrt – bitte stimme für ein anderes Wort!");
+            }
+            const existing = round.votes.find((v) => v.participant_id === participantId);
+            if (existing) {
+              existing.normalized_word = norm;
+            } else {
+              round.votes.push({ participant_id: participantId, normalized_word: norm, created_at: new Date().toISOString() });
+            }
+            putRoom(room);
+            return { ok: true, normalized_word: norm };
+          },
+          async updateSettings(code, pin, settings) {
+            const room = requireTeacher(code, pin);
+            if (settings.scoring_basis === "combined" || settings.scoring_basis === "votes_only") {
+              room.scoring_basis = settings.scoring_basis;
+            }
+            if (typeof settings.hallucination_points === "boolean") {
+              room.hallucination_points = settings.hallucination_points;
+            }
+            if (typeof settings.show_leaderboard === "boolean") {
+              room.show_leaderboard = settings.show_leaderboard;
+            }
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async startRound(code, pin, opts) {
+            const room = requireTeacher(code, pin);
+            if (room.current_round_id) {
+              const prevOpen = room.rounds.find((r) => r.id === room.current_round_id);
+              if (prevOpen && prevOpen.status === "revealed") prevOpen.status = "finished";
+            }
+            const nextNum = room.rounds.length + 1;
+            let chainId = makeId();
+            let stepNum = 1;
+            let promptPrefix = String(opts.prompt_prefix || "").trim().replace(/\s*(\.\.\.|…|_+)\s*$/, "");
+            let chosenTokens = [];
+
+            if (opts.continue_from_round_id) {
+              const prev = room.rounds.find((r) => r.id === opts.continue_from_round_id);
+              if (!prev) throw new Error("Vorherige Runde nicht gefunden.");
+              chainId = prev.chain_id;
+              stepNum = prev.step_number + 1;
+              promptPrefix = prev.prompt_prefix;
+              chosenTokens = prev.chosen_tokens.slice();
+            }
+            if (!promptPrefix) throw new Error("Bitte gib einen Satzanfang ein.");
+
+            const round = {
+              id: makeId(),
+              chain_id: chainId,
+              round_number: nextNum,
+              step_number: stepNum,
+              mode: opts.mode,
+              prompt_prefix: promptPrefix,
+              chosen_tokens: chosenTokens,
+              continuation_mode: opts.continuation_mode || "single",
+              status: "collecting",
+              winning_word: null,
+              winning_normalized: null,
+              wheel_scope: opts.wheel_scope || "top3",
+              wheel_result: null,
+              wheel_spin_id: null,
+              hallucination_revealed: false,
+              scored: false,
+              submissions: [],
+              votes: [],
+              started_at_ms: Date.now(),
+              voting_started_at_ms: null,
+              created_at: new Date().toISOString()
+            };
+            room.rounds.push(round);
+            room.current_round_id = round.id;
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async moderateSubmission(code, pin, submissionId, blocked, reason) {
+            const room = requireTeacher(code, pin);
+            const round = room.rounds.find((r) => r.id === room.current_round_id);
+            if (!round) throw new Error("Keine aktive Runde.");
+            const sub = round.submissions.find((s) => s.id === submissionId);
+            if (!sub) throw new Error("Einreichung nicht gefunden.");
+            sub.blocked = Boolean(blocked);
+            sub.block_reason = blocked ? (reason || "Bitte gib ein anderes passendes Wort ein.") : null;
+            if (blocked) {
+              const stillExists = round.submissions.some((s) => !s.blocked && s.normalized_word === sub.normalized_word);
+              if (!stillExists) {
+                round.votes = round.votes.filter((v) => v.normalized_word !== sub.normalized_word);
+              }
+            }
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async setRoundStatus(code, pin, roundId, status) {
+            const room = requireTeacher(code, pin);
+            const round = room.rounds.find((r) => r.id === roundId);
+            if (!round) throw new Error("Runde nicht gefunden.");
+            if (status === "voting") {
+              if (!round.submissions.some((s) => !s.blocked)) {
+                throw new Error("Es muss mindestens ein freigegebenes Wort eingereicht sein.");
+              }
+              round.voting_started_at_ms = Date.now();
+            }
+            round.status = status;
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async setWheelScope(code, pin, roundId, scope) {
+            const room = requireTeacher(code, pin);
+            const round = room.rounds.find((r) => r.id === roundId);
+            if (!round) throw new Error("Runde nicht gefunden.");
+            round.wheel_scope = scope === "all" ? "all" : "top3";
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async finalizeAndScore(code, pin, roundId, useWheel, wheelScope) {
+            const room = requireTeacher(code, pin);
+            const round = room.rounds.find((r) => r.id === roundId);
+            if (!round) throw new Error("Runde nicht gefunden.");
+            if (round.scored) return buildSnapshot(room, null, pin);
+
+            const options = computeOptions(round, room.scoring_basis);
+            if (options.length === 0) throw new Error("Keine freigegebenen Wörter vorhanden.");
+
+            let winner = options[0];
+            let wheelResult = null;
+            let spinId = null;
+
+            if (useWheel) {
+              const scope = wheelScope === "all" ? "all" : "top3";
+              const pool = scope === "top3" ? options.slice(0, 3) : options;
+              const totalW = pool.reduce((sum, x) => sum + Math.max(x.weight, 0), 0);
+              let stopFraction = 0.5;
+              if (totalW <= 0) {
+                const idx = Math.floor(Math.random() * pool.length);
+                winner = pool[idx];
+                stopFraction = (idx + 0.5) / pool.length;
+              } else {
+                const roll = Math.random() * totalW;
+                let acc = 0;
+                for (let i = 0; i < pool.length; i++) {
+                  const start = acc / totalW;
+                  acc += Math.max(pool[i].weight, 0);
+                  const end = acc / totalW;
+                  if (roll <= acc || i === pool.length - 1) {
+                    winner = pool[i];
+                    stopFraction = start + (end - start) * (0.2 + Math.random() * 0.6);
+                    break;
+                  }
+                }
+              }
+              spinId = makeId();
+              wheelResult = {
+                scope,
+                pool,
+                stop_fraction: stopFraction,
+                winner_normalized: winner.normalized_word,
+                winner_word: winner.display_word,
+                spun_at: new Date().toISOString()
+              };
+            }
+
+            round.winning_word = winner.display_word;
+            round.winning_normalized = winner.normalized_word;
+            round.chosen_tokens = [
+              ...round.chosen_tokens,
+              { word: winner.display_word, mode: round.mode, step: round.step_number }
+            ];
+            round.wheel_scope = wheelScope === "all" ? "all" : "top3";
+            round.wheel_result = wheelResult;
+            round.wheel_spin_id = spinId;
+            round.status = "revealed";
+            round.scored = true;
+
+            let subPts = 0;
+            let votePts = 0;
+            if (round.mode === "temp0") { subPts = 2; votePts = 1; }
+            else if (round.mode === "temp_high") { subPts = 3; votePts = 1; }
+            else if (round.mode === "hallucination" && room.hallucination_points) { subPts = 2; votePts = 1; }
+
+            for (const p of room.participants) {
+              p.last_delta = 0;
+              let d = 0;
+              if (round.submissions.some((s) => s.participant_id === p.id && !s.blocked && s.normalized_word === winner.normalized_word)) {
+                d += subPts;
+              }
+              if (round.votes.some((v) => v.participant_id === p.id && v.normalized_word === winner.normalized_word)) {
+                d += votePts;
+              }
+              p.score += d;
+              p.last_delta = d;
+            }
+
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async setHallucinationRevealed(code, pin, roundId, revealed) {
+            const room = requireTeacher(code, pin);
+            const round = room.rounds.find((r) => r.id === roundId);
+            if (!round) throw new Error("Runde nicht gefunden.");
+            round.hallucination_revealed = Boolean(revealed);
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
+          async deleteRoom(code, pin) {
+            const room = requireTeacher(code, pin);
+            const store = loadStore();
+            delete store[room.code];
+            saveStore(store);
+            return { ok: true, deleted_code: room.code };
+          }
+        };
+      })();
+
+      // =====================================================================
+      // Supabase REST/RPC Backend (ausschließlich native Browser-fetch()-API!)
+      // =====================================================================
+      const SupabaseBackend = (() => {
+        const base = () => SUPABASE_URL.trim().replace(/\/+$/, "");
+
+        async function rpc(name, params) {
+          const res = await fetch(`${base()}/rest/v1/rpc/${encodeURIComponent(name)}`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": SUPABASE_ANON_KEY.trim(),
+              "Authorization": `Bearer ${SUPABASE_ANON_KEY.trim()}`
+            },
+            body: JSON.stringify(params || {})
+          });
+          const text = await res.text();
+          let data = null;
+          if (text) {
+            try { data = JSON.parse(text); } catch { data = text; }
+          }
+          if (!res.ok) {
+            const msg = (data && (data.message || data.error_description || data.details || data.hint)) ||
+              `Verbindungsfehler (HTTP ${res.status}).`;
+            throw new Error(msg);
+          }
+          return data;
+        }
+
+        return {
+          createRoom: (code, pin) => rpc("create_room", { p_code: code, p_pin: pin }),
+          verifyPin: (code, pin) => rpc("verify_teacher_pin", { p_code: code, p_pin: pin }),
+          joinRoom: (code, pseudonym, avatar, existingId) => rpc("join_room", {
+            p_code: code,
+            p_pseudonym: pseudonym,
+            p_avatar: avatar,
+            p_participant_id: existingId || null
+          }),
+          getSnapshot: (code, participantId, teacherPin) => rpc("get_room_snapshot", {
+            p_code: code,
+            p_participant_id: participantId || null,
+            p_teacher_pin: teacherPin || null
+          }),
+          submitWord: (code, participantId, roundId, word) => rpc("submit_word", {
+            p_code: code,
+            p_participant_id: participantId,
+            p_round_id: roundId,
+            p_word: word
+          }),
+          castVote: (code, participantId, roundId, normalizedWord) => rpc("cast_vote", {
+            p_code: code,
+            p_participant_id: participantId,
+            p_round_id: roundId,
+            p_normalized_word: normalizedWord
+          }),
+          updateSettings: (code, pin, settings) => rpc("update_room_settings", {
+            p_code: code,
+            p_pin: pin,
+            p_scoring_basis: settings.scoring_basis ?? null,
+            p_hallucination_points: settings.hallucination_points ?? null,
+            p_show_leaderboard: settings.show_leaderboard ?? null
+          }),
+          startRound: (code, pin, opts) => rpc("start_round", {
+            p_code: code,
+            p_pin: pin,
+            p_mode: opts.mode,
+            p_prompt_prefix: opts.prompt_prefix,
+            p_continuation_mode: opts.continuation_mode || "single",
+            p_continue_from_round_id: opts.continue_from_round_id || null,
+            p_wheel_scope: opts.wheel_scope || "top3"
+          }),
+          moderateSubmission: (code, pin, submissionId, blocked, reason) => rpc("moderate_submission", {
+            p_code: code,
+            p_pin: pin,
+            p_submission_id: submissionId,
+            p_blocked: blocked,
+            p_reason: reason || null
+          }),
+          setRoundStatus: (code, pin, roundId, status) => rpc("set_round_status", {
+            p_code: code,
+            p_pin: pin,
+            p_round_id: roundId,
+            p_status: status
+          }),
+          setWheelScope: (code, pin, roundId, scope) => rpc("set_wheel_scope", {
+            p_code: code,
+            p_pin: pin,
+            p_round_id: roundId,
+            p_scope: scope
+          }),
+          finalizeAndScore: (code, pin, roundId, useWheel, wheelScope) => rpc("finalize_round_and_score", {
+            p_code: code,
+            p_pin: pin,
+            p_round_id: roundId,
+            p_use_wheel: Boolean(useWheel),
+            p_wheel_scope: wheelScope || "top3"
+          }),
+          setHallucinationRevealed: (code, pin, roundId, revealed) => rpc("set_hallucination_revealed", {
+            p_code: code,
+            p_pin: pin,
+            p_round_id: roundId,
+            p_revealed: Boolean(revealed)
+          }),
+          deleteRoom: (code, pin) => rpc("delete_room", { p_code: code, p_pin: pin })
+        };
+      })();
+
+      const Api = IS_DEMO_MODE ? DemoBackend : SupabaseBackend;
+
+      // =====================================================================
+      // Anwendungs-State
+      // =====================================================================
+      const state = {
+        view: "landing", // "landing" | "teacher" | "student"
+        authTab: "student", // "student" | "teacher"
+        teacherAction: "create", // "create" | "login"
+
+        // Join form
+        joinRoomCode: "",
+        joinPseudonym: "",
+        joinAvatar: AVATARS[0].id,
+        joinError: "",
+
+        // Teacher login form
+        teacherFormCode: randomRoomCode(),
+        teacherFormPin: "",
+        teacherFormError: "",
+
+        // Active session
+        role: null, // "student" | "teacher"
+        roomCode: "",
+        teacherPin: "",
+        participantId: "",
+        pseudonym: "",
+        avatar: "",
+
+        // Server snapshot
+        snapshot: null,
+        pollTimer: null,
+        pollBusy: false,
+
+        // UI State
+        beamerMode: false,
+        modal: null, // null | "privacy" | "glossary" | "history" | "delete"
+        deleteConfirmInput: "",
+        deleteError: "",
+
+        // Teacher Round Composer
+        composerMode: "temp0",
+        composerPrompt: MODES.temp0.presets[0],
+        composerContinuation: "single",
+        composerWheelScope: "top3",
+        composerOpen: true,
+        continuingFromRoundId: null,
+        chainModeOverride: "temp0",
+
+        // Student Input
+        studentWordInput: "",
+        studentWordError: "",
+        studentSubmitting: false,
+
+        // Wheel animation sync
+        wheelAnimatedSpinId: null,
+        wheelRotationRad: 0,
+        wheelSpinning: false,
+
+        // Render Signature (verhindert unnötiges DOM-Neubauen & Fokusverlust beim 1,5s-Polling)
+        lastRenderKey: ""
+      };
+
+      // =====================================================================
+      // SessionStorage (Reload-Sicherheit für iPads)
+      // =====================================================================
+      function saveStudentSession() {
+        try {
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+            roomCode: state.roomCode,
+            participantId: state.participantId,
+            pseudonym: state.pseudonym,
+            avatar: state.avatar
+          }));
+        } catch { /* ignorieren */ }
+      }
+
+      function clearStudentSession() {
+        try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignorieren */ }
+      }
+
+      function saveTeacherSession() {
+        try {
+          sessionStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify({
+            roomCode: state.roomCode,
+            teacherPin: state.teacherPin,
+            beamerMode: state.beamerMode
+          }));
+        } catch { /* ignorieren */ }
+      }
+
+      function clearTeacherSession() {
+        try { sessionStorage.removeItem(TEACHER_SESSION_KEY); } catch { /* ignorieren */ }
+      }
+
+      function stopPolling() {
+        if (state.pollTimer) {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+        }
+      }
+
+      function startPolling() {
+        stopPolling();
+        fetchSnapshot(true);
+        state.pollTimer = setInterval(() => {
+          fetchSnapshot(false);
+        }, POLL_INTERVAL_MS);
+      }
+
+      async function fetchSnapshot(forceRender) {
+        if (state.pollBusy || !state.roomCode) return;
+        state.pollBusy = true;
+        try {
+          const snap = await Api.getSnapshot(
+            state.roomCode,
+            state.role === "student" ? state.participantId : null,
+            state.role === "teacher" ? state.teacherPin : null
+          );
+
+          if (!snap || !snap.exists) {
+            stopPolling();
+            clearStudentSession();
+            clearTeacherSession();
+            state.snapshot = null;
+            state.view = "landing";
+            state.role = null;
+            state.roomCode = "";
+            state.beamerMode = false;
+            document.body.classList.remove("beamer-mode");
+            toast("Dieser Raum wurde beendet und alle Daten gelöscht.", "ok");
+            render(true);
+            return;
+          }
+
+          if (state.role === "teacher" && !snap.is_teacher) {
+            stopPolling();
+            clearTeacherSession();
+            state.view = "landing";
+            state.role = null;
+            toast("Die Lehrkraft-Sitzung ist abgelaufen. Bitte melde dich erneut an.", "error");
+            render(true);
+            return;
+          }
+
+          state.snapshot = snap;
+          if (snap.me) {
+            state.pseudonym = snap.me.pseudonym;
+            state.avatar = snap.me.avatar;
+          }
+
+          // Prüfen, ob ein neues Zufallsrad-Spin-Event angekommen ist
+          const r = snap.current_round;
+          if (r && r.wheel_result && r.wheel_spin_id && r.wheel_spin_id !== state.wheelAnimatedSpinId) {
+            const wasFirstLoad = state.wheelAnimatedSpinId === null && state.lastRenderKey === "";
+            state.wheelAnimatedSpinId = r.wheel_spin_id;
+            render(true);
+            if (wasFirstLoad) {
+              // Nach Reload direkt im Endzustand zeichnen
+              drawWheelToFinal(r.wheel_result);
+            } else {
+              animateWheelSpin(r.wheel_result);
+            }
+            return;
+          }
+
+          render(forceRender);
+        } catch (err) {
+          // Stille Fehlertoleranz im Schul-WLAN beim zyklischen Polling
+          if (forceRender) toast(err.message || "Verbindung zu Supabase fehlgeschlagen.", "error");
+        } finally {
+          state.pollBusy = false;
+        }
+      }
+
+      // =====================================================================
+      // Canvas-Zufallsrad (reines HTML5 Canvas, proportional gewichtet!)
+      // =====================================================================
+      function getWheelSegments(round) {
+        if (!round) return [];
+        if (round.wheel_result && Array.isArray(round.wheel_result.pool) && round.wheel_result.pool.length > 0) {
+          return round.wheel_result.pool;
+        }
+        const opts = Array.isArray(round.options) ? round.options : [];
+        return round.wheel_scope === "all" ? opts : opts.slice(0, 3);
+      }
+
+      function paintWheelCanvas(segments, rotationRad) {
+        const canvas = document.getElementById("wheel-canvas");
+        if (!canvas || segments.length === 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssSize = canvas.clientWidth || 360;
+        const pxSize = Math.round(cssSize * dpr);
+        if (canvas.width !== pxSize || canvas.height !== pxSize) {
+          canvas.width = pxSize;
+          canvas.height = pxSize;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, cssSize, cssSize);
+
+        const cx = cssSize / 2;
+        const cy = cssSize / 2;
+        const radius = cssSize / 2 - 12;
+
+        const totalWeight = segments.reduce((s, o) => s + Math.max(Number(o.weight) || 0, 0), 0);
+        const useEqual = totalWeight <= 0;
+
+        // Zeiger ist oben bei -Math.PI / 2 (12 Uhr)
+        let angle = -Math.PI / 2 + rotationRad;
+
+        segments.forEach((seg, idx) => {
+          const share = useEqual
+            ? 1 / segments.length
+            : Math.max(Number(seg.weight) || 0, 0) / totalWeight;
+          const span = share * Math.PI * 2;
+          const startA = angle;
+          const endA = angle + span;
+          const midA = startA + span / 2;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radius, startA, endA);
+          ctx.closePath();
+          ctx.fillStyle = WHEEL_COLORS[idx % WHEEL_COLORS.length];
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.stroke();
+
+          // Label im Segment (ab ~6% Bogenwinkel)
+          if (span > 0.34) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(midA);
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#FFFFFF";
+            const fontSize = Math.max(11, Math.min(16, cssSize * 0.042));
+            ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+            const rawLabel = seg.display_word || seg.normalized_word || "";
+            const label = rawLabel.length > 13 ? rawLabel.slice(0, 12) + "…" : rawLabel;
+            ctx.fillText(label, radius - 16, -fontSize * 0.35);
+            ctx.font = `600 ${Math.max(10, fontSize - 3)}px ui-monospace, monospace`;
+            ctx.fillStyle = "rgba(255,255,255,0.9)";
+            ctx.fillText(formatPercent(share * 100), radius - 16, fontSize * 0.55);
+            ctx.restore();
+          }
+
+          angle = endA;
+        });
+
+        // Äußerer Ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#0F172A";
+        ctx.stroke();
+
+        // Mittelpunkt-Nabe
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#0F172A";
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawWheelToFinal(wheelResult) {
+        if (!wheelResult || !wheelResult.pool) return;
+        const stopFrac = Number(wheelResult.stop_fraction) || 0.5;
+        // Wenn wir das Rad um -stopFrac * 2π drehen, landet stopFrac exakt unter 12 Uhr!
+        state.wheelRotationRad = -stopFrac * Math.PI * 2;
+        state.wheelSpinning = false;
+        paintWheelCanvas(wheelResult.pool, state.wheelRotationRad);
+      }
+
+      function animateWheelSpin(wheelResult) {
+        if (!wheelResult || !wheelResult.pool) return;
+        const stopFrac = Number(wheelResult.stop_fraction) || 0.5;
+        const extraTurns = 6;
+        const startRot = state.wheelRotationRad % (Math.PI * 2);
+        const targetRot = (extraTurns * Math.PI * 2) - (stopFrac * Math.PI * 2);
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        if (reduced) {
+          drawWheelToFinal(wheelResult);
+          return;
+        }
+
+        const duration = 4200;
+        const startTime = performance.now();
+        state.wheelSpinning = true;
+
+        function frame(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          // Sanftes Ausrollen (cubic-out / quint-out Mischung)
+          const eased = 1 - Math.pow(1 - t, 4);
+          state.wheelRotationRad = startRot + (targetRot - startRot) * eased;
+          paintWheelCanvas(wheelResult.pool, state.wheelRotationRad);
+          if (t < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            state.wheelSpinning = false;
+            render(true);
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+
+      // =====================================================================
+      // Aktionen (Lehrkraft & Schüler)
+      // =====================================================================
+      async function handleCreateRoom(e) {
+        e.preventDefault();
+        state.teacherFormError = "";
+        const code = state.teacherFormCode.trim().toUpperCase();
+        const pin = state.teacherFormPin.trim();
+        try {
+          const snap = await Api.createRoom(code, pin);
+          state.role = "teacher";
+          state.roomCode = snap.room.code;
+          state.teacherPin = pin;
+          state.snapshot = snap;
+          state.view = "teacher";
+          state.composerOpen = true;
+          state.continuingFromRoundId = null;
+          state.wheelAnimatedSpinId = null;
+          saveTeacherSession();
+          startPolling();
+          render(true);
+          toast(`Raum ${state.roomCode} wurde erstellt.`, "ok");
+        } catch (err) {
+          state.teacherFormError = err.message || "Raum konnte nicht erstellt werden.";
+          render(true);
+        }
+      }
+
+      async function handleTeacherLogin(e) {
+        e.preventDefault();
+        state.teacherFormError = "";
+        const code = state.teacherFormCode.trim().toUpperCase();
+        const pin = state.teacherFormPin.trim();
+        try {
+          const ok = await Api.verifyPin(code, pin);
+          if (!ok) {
+            state.teacherFormError = "Raumcode oder Lehrkraft-PIN ist nicht korrekt.";
+            render(true);
+            return;
+          }
+          state.role = "teacher";
+          state.roomCode = code;
+          state.teacherPin = pin;
+          state.view = "teacher";
+          state.wheelAnimatedSpinId = null;
+          saveTeacherSession();
+          startPolling();
+          render(true);
+          toast(`In Raum ${code} angemeldet.`, "ok");
+        } catch (err) {
+          state.teacherFormError = err.message || "Anmeldung fehlgeschlagen.";
+          render(true);
+        }
+      }
+
+      async function handleStudentJoin(e) {
+        e.preventDefault();
+        state.joinError = "";
+        const code = state.joinRoomCode.trim().toUpperCase();
+        const pseudo = state.joinPseudonym.trim();
+        if (!code) {
+          state.joinError = "Bitte gib den Raumcode ein.";
+          render(true);
+          return;
+        }
+        if (pseudo.length < 2) {
+          state.joinError = "Bitte wähle ein Pseudonym mit mindestens 2 Zeichen.";
+          render(true);
+          return;
+        }
+        try {
+          const res = await Api.joinRoom(code, pseudo, state.joinAvatar, null);
+          state.role = "student";
+          state.roomCode = res.room_code;
+          state.participantId = res.participant_id;
+          state.pseudonym = res.pseudonym;
+          state.avatar = res.avatar;
+          state.view = "student";
+          state.wheelAnimatedSpinId = null;
+          saveStudentSession();
+          startPolling();
+          render(true);
+          toast(`Willkommen, ${res.pseudonym}!`, "ok");
+        } catch (err) {
+          state.joinError = err.message || "Beitritt fehlgeschlagen.";
+          render(true);
+        }
+      }
+
+      async function handleStartRound() {
+        try {
+          const opts = state.continuingFromRoundId
+            ? {
+                mode: state.chainModeOverride,
+                prompt_prefix: "",
+                continuation_mode: "chain",
+                continue_from_round_id: state.continuingFromRoundId,
+                wheel_scope: state.composerWheelScope
+              }
+            : {
+                mode: state.composerMode,
+                prompt_prefix: state.composerPrompt,
+                continuation_mode: state.composerContinuation,
+                continue_from_round_id: null,
+                wheel_scope: state.composerWheelScope
+              };
+          const snap = await Api.startRound(state.roomCode, state.teacherPin, opts);
+          state.snapshot = snap;
+          state.composerOpen = false;
+          state.continuingFromRoundId = null;
+          state.wheelRotationRad = 0;
+          state.wheelSpinning = false;
+          render(true);
+          toast("Neue Runde gestartet.", "ok");
+        } catch (err) {
+          toast(err.message || "Runde konnte nicht gestartet werden.", "error");
+        }
+      }
+
+      async function handleModerate(subId, blocked) {
+        try {
+          const snap = await Api.moderateSubmission(
+            state.roomCode, state.teacherPin, subId, blocked,
+            blocked ? "Bitte gib ein anderes passendes Wort ein." : null
+          );
+          state.snapshot = snap;
+          render(true);
+          toast(blocked ? "Wort ausgeblendet." : "Wort wieder freigegeben.", "ok");
+        } catch (err) {
+          toast(err.message || "Moderation fehlgeschlagen.", "error");
+        }
+      }
+
+      async function handleStartVoting(roundId) {
+        try {
+          const snap = await Api.setRoundStatus(state.roomCode, state.teacherPin, roundId, "voting");
+          state.snapshot = snap;
+          render(true);
+          toast("Voting gestartet!", "ok");
+        } catch (err) {
+          toast(err.message || "Voting konnte nicht gestartet werden.", "error");
+        }
+      }
+
+      async function handleCloseVotingAndEvaluate(round) {
+        try {
+          if (round.mode === "temp_high") {
+            // Erst Verteilung + bereites Zufallsrad zeigen; Lehrkraft dreht aktiv!
+            const snap = await Api.setRoundStatus(state.roomCode, state.teacherPin, round.id, "revealed");
+            state.snapshot = snap;
+            render(true);
+            toast("Voting beendet – jetzt das Zufallsrad drehen!", "ok");
+          } else {
+            const snap = await Api.finalizeAndScore(
+              state.roomCode, state.teacherPin, round.id, false, round.wheel_scope
+            );
+            state.snapshot = snap;
+            render(true);
+            toast("Auswertung abgeschlossen & Punkte vergeben!", "ok");
+          }
+        } catch (err) {
+          toast(err.message || "Auswertung fehlgeschlagen.", "error");
+        }
+      }
+
+      async function handleSpinWheel(round) {
+        try {
+          const snap = await Api.finalizeAndScore(
+            state.roomCode, state.teacherPin, round.id, true, round.wheel_scope || "top3"
+          );
+          state.snapshot = snap;
+          const nr = snap.current_round;
+          if (nr && nr.wheel_result && nr.wheel_spin_id) {
+            state.wheelAnimatedSpinId = nr.wheel_spin_id;
+            render(true);
+            animateWheelSpin(nr.wheel_result);
+          } else {
+            render(true);
+          }
+        } catch (err) {
+          toast(err.message || "Zufallsrad konnte nicht gedreht werden.", "error");
+        }
+      }
+
+      async function handleToggleHallucinationReveal(round) {
+        try {
+          const snap = await Api.setHallucinationRevealed(
+            state.roomCode, state.teacherPin, round.id, !round.hallucination_revealed
+          );
+          state.snapshot = snap;
+          render(true);
+        } catch (err) {
+          toast(err.message || "Aktion fehlgeschlagen.", "error");
+        }
+      }
+
+      async function handleFinishRoundAndNew(round) {
+        try {
+          if (round && round.status === "revealed") {
+            const snap = await Api.setRoundStatus(state.roomCode, state.teacherPin, round.id, "finished");
+            state.snapshot = snap;
+          }
+          state.continuingFromRoundId = null;
+          state.composerOpen = true;
+          render(true);
+        } catch (err) {
+          toast(err.message || "Fehler beim Beenden der Runde.", "error");
+        }
+      }
+
+      async function handleUpdateSettings(patch) {
+        try {
+          const snap = await Api.updateSettings(state.roomCode, state.teacherPin, patch);
+          state.snapshot = snap;
+          render(true);
+        } catch (err) {
+          toast(err.message || "Einstellung konnte nicht gespeichert werden.", "error");
+        }
+      }
+
+      async function handleSetWheelScope(round, scope) {
+        try {
+          const snap = await Api.setWheelScope(state.roomCode, state.teacherPin, round.id, scope);
+          state.snapshot = snap;
+          state.composerWheelScope = scope;
+          render(true);
+        } catch (err) {
+          toast(err.message || "Bereich konnte nicht geändert werden.", "error");
+        }
+      }
+
+      async function handleStudentSubmitWord(e) {
+        e.preventDefault();
+        state.studentWordError = "";
+        const round = state.snapshot && state.snapshot.current_round;
+        if (!round) return;
+        const raw = state.studentWordInput.trim();
+        if (!raw) {
+          state.studentWordError = "Bitte gib ein Wort ein.";
+          render(true);
+          return;
+        }
+        if (/\s/.test(raw)) {
+          state.studentWordError = "Bitte gib genau EIN Wort ohne Leerzeichen ein.";
+          render(true);
+          return;
+        }
+        if (raw.length > 30) {
+          state.studentWordError = "Das Wort darf höchstens 30 Zeichen lang sein.";
+          render(true);
+          return;
+        }
+        state.studentSubmitting = true;
+        try {
+          await Api.submitWord(state.roomCode, state.participantId, round.id, raw);
+          state.studentWordInput = "";
+          toast("Dein Wort wurde abgegeben!", "ok");
+          await fetchSnapshot(true);
+        } catch (err) {
+          state.studentWordError = err.message || "Abgabe fehlgeschlagen.";
+          render(true);
+        } finally {
+          state.studentSubmitting = false;
+        }
+      }
+
+      async function handleStudentVote(normWord) {
+        const round = state.snapshot && state.snapshot.current_round;
+        if (!round) return;
+        try {
+          await Api.castVote(state.roomCode, state.participantId, round.id, normWord);
+          toast("Deine Stimme wurde gespeichert.", "ok");
+          await fetchSnapshot(true);
+        } catch (err) {
+          toast(err.message || "Stimme konnte nicht gespeichert werden.", "error");
+        }
+      }
+
+      async function handleDeleteRoomConfirm(e) {
+        e.preventDefault();
+        state.deleteError = "";
+        if (state.deleteConfirmInput.trim().toUpperCase() !== state.roomCode) {
+          state.deleteError = `Bitte gib exakt „${state.roomCode}“ zur Bestätigung ein.`;
+          renderModal();
+          return;
+        }
+        try {
+          await Api.deleteRoom(state.roomCode, state.teacherPin);
+          stopPolling();
+          clearTeacherSession();
+          state.modal = null;
+          state.deleteConfirmInput = "";
+          state.snapshot = null;
+          state.role = null;
+          state.roomCode = "";
+          state.teacherPin = "";
+          state.beamerMode = false;
+          document.body.classList.remove("beamer-mode");
+          state.view = "landing";
+          toast("Raum und alle Schülerdaten wurden unwiderruflich gelöscht.", "ok");
+          render(true);
+        } catch (err) {
+          state.deleteError = err.message || "Löschen fehlgeschlagen.";
+          renderModal();
+        }
+      }
+
+      function handleLeaveSession() {
+        stopPolling();
+        if (state.role === "student") clearStudentSession();
+        if (state.role === "teacher") clearTeacherSession();
+        state.view = "landing";
+        state.role = null;
+        state.roomCode = "";
+        state.teacherPin = "";
+        state.participantId = "";
+        state.snapshot = null;
+        state.beamerMode = false;
+        document.body.classList.remove("beamer-mode");
+        render(true);
+      }
+
+      // =====================================================================
+      // Render-Bausteine
+      // =====================================================================
+      function renderSentenceBox(roundOrPreview, opts) {
+        const options = opts || {};
+        const mode = roundOrPreview.mode || "temp0";
+        const modeInfo = MODES[mode] || MODES.temp0;
+        const hideHallucinationTag = Boolean(options.isStudent && mode === "hallucination" && !roundOrPreview.hallucination_revealed);
+
+        const sentenceContent = el("div", { class: "sentence-text" });
+        sentenceContent.appendChild(el("span", {
+          id: options.prefixId || null,
+          text: roundOrPreview.prompt_prefix || ""
+        }));
+
+        const tokens = Array.isArray(roundOrPreview.chosen_tokens) ? roundOrPreview.chosen_tokens : [];
+        for (const tok of tokens) {
+          sentenceContent.appendChild(document.createTextNode(" "));
+          const tokMode = (options.isStudent && tok.mode === "hallucination" && !roundOrPreview.hallucination_revealed)
+            ? "temp0"
+            : (tok.mode || "temp0");
+          sentenceContent.appendChild(el("span", {
+            class: `token-chip ${tokMode}`,
+            text: tok.word
+          }));
+        }
+
+        if (options.showBlank !== false) {
+          sentenceContent.appendChild(document.createTextNode(" "));
+          sentenceContent.appendChild(el("span", {
+            class: "token-blank",
+            text: "___",
+            "aria-label": "Nächstes gesuchtes Wort"
+          }));
+        }
+
+        const modeEl = hideHallucinationTag
+          ? el("span", { class: "mode-label neutral", text: "Sprachmodell-Runde" })
+          : el("span", { class: `mode-label ${mode}`, text: modeInfo.label });
+
+        return el("section", { class: "sentence-box", "aria-label": "Aktueller Satz" },
+          el("div", { class: "sentence-meta" },
+            modeEl,
+            el("span", { class: "meta-line tabular" },
+              options.caption || (roundOrPreview.round_number ? `Runde ${roundOrPreview.round_number} · Token-Schritt ${roundOrPreview.step_number}` : "Live-Satz-Vorschau")
+            )
+          ),
+          sentenceContent
+        );
+      }
+
+      function renderDistribution(round, room) {
+        const opts = Array.isArray(round.options) ? round.options : [];
+        if (opts.length === 0) {
+          return el("p", { class: "field-hint", text: "Keine freigegebenen Wörter vorhanden." });
+        }
+        const maxPct = Math.max(10, ...opts.map((o) => Number(o.percent) || 0));
+        const basisLabel = room.scoring_basis === "votes_only"
+          ? "Basis: nur Voting-Stimmen"
+          : "Basis: Einreichungen + Voting-Stimmen (empfohlen)";
+
+        const list = el("div", { class: "dist-list" });
+        opts.forEach((o, idx) => {
+          const isWinner = round.winning_normalized && round.winning_normalized === o.normalized_word;
+          const barWidth = Math.max(2, ((Number(o.percent) || 0) / maxPct) * 100);
+          const fillClass = isWinner
+            ? `dist-fill is-winner ${round.mode}`
+            : (idx === 0 && !round.winning_normalized ? "dist-fill is-top" : "dist-fill");
+
+          list.appendChild(el("div", { class: "dist-row" },
+            el("div", { class: "dist-top" },
+              el("div", { class: "dist-word-wrap" },
+                el("span", { class: "dist-word", text: o.display_word }),
+                isWinner ? el("span", { class: "dist-winner-label", text: "Gewähltes Wort" }) : null
+              ),
+              el("div", { class: "dist-metrics tabular" },
+                el("strong", { text: formatPercent(o.percent) }),
+                ` · ${o.submissions_count} eingereicht · ${o.votes_count} Stimmen`
+              )
+            ),
+            el("div", { class: "dist-track", role: "progressbar", "aria-valuenow": Math.round(o.percent), "aria-valuemin": 0, "aria-valuemax": 100 },
+              el("div", { class: fillClass, style: `width: ${barWidth.toFixed(1)}%` })
+            )
+          ));
+        });
+
+        return el("div", { class: "stack-sm" },
+          el("div", { class: "meta-line", text: basisLabel }),
+          list
+        );
+      }
+
+      function renderWheelSection(round, isTeacher) {
+        const segments = getWheelSegments(round);
+        const alreadySpun = Boolean(round.winning_word && round.wheel_result);
+        const legend = el("div", { class: "wheel-legend" });
+        const totalW = segments.reduce((s, o) => s + Math.max(Number(o.weight) || 0, 0), 0);
+
+        segments.forEach((seg, idx) => {
+          const pct = totalW > 0 ? (Math.max(Number(seg.weight) || 0, 0) / totalW) * 100 : (100 / Math.max(1, segments.length));
+          legend.appendChild(el("span", { class: "wheel-legend-item tabular" },
+            el("span", { class: "wheel-swatch", style: `background: ${WHEEL_COLORS[idx % WHEEL_COLORS.length]}` }),
+            `${seg.display_word} (${formatPercent(pct)})`
+          ));
+        });
+
+        const controls = isTeacher && !alreadySpun ? el("div", { class: "row-actions", style: "justify-content:center;" },
+          el("div", { class: "segmented", role: "group", "aria-label": "Optionen im Zufallsrad" },
+            el("button", {
+              type: "button",
+              class: `seg-btn${round.wheel_scope !== "all" ? " active" : ""}`,
+              "aria-pressed": round.wheel_scope !== "all",
+              text: "Top 3",
+              onClick: () => handleSetWheelScope(round, "top3")
+            }),
+            el("button", {
+              type: "button",
+              class: `seg-btn${round.wheel_scope === "all" ? " active" : ""}`,
+              "aria-pressed": round.wheel_scope === "all",
+              text: "Alle Optionen",
+              onClick: () => handleSetWheelScope(round, "all")
+            })
+          ),
+          el("button", {
+            type: "button",
+            class: "btn btn-primary",
+            text: "Zufallsrad drehen",
+            disabled: segments.length === 0,
+            onClick: () => handleSpinWheel(round)
+          })
+        ) : null;
+
+        return el("div", { class: "wheel-stage" },
+          el("div", { class: "wheel-frame" },
+            el("div", { class: "wheel-pointer", "aria-hidden": "true" }),
+            el("canvas", { id: "wheel-canvas", "aria-label": "Gewichtetes Zufallsrad" })
+          ),
+          legend,
+          controls
+        );
+      }
+
+      function renderHallucinationBanner(round) {
+        const key = String(round.prompt_prefix || "").toLowerCase().trim();
+        const fact = MODES.hallucination.facts[key] ||
+          "Faktencheck: Ein Sprachmodell hat kein echtes Weltwissen – es berechnet nur, welche Wortfolge sprachlich am überzeugendsten klingt.";
+        return el("div", { class: "reveal-banner", role: "region", "aria-label": "Halluzination aufgedeckt" },
+          el("h3", { text: "Halluzination aufgedeckt" }),
+          el("p", {
+            text: "Abgestimmt wurde nach „klingt sprachlich plausibel“ – nicht nach „ist wahr“! Genau so halluzinieren Sprachmodelle."
+          }),
+          el("p", { text: fact })
+        );
+      }
+
+      function renderLeaderboardPanel(leaderboard, room, isTeacher) {
+        if (!leaderboard) return null;
+        const rows = leaderboard.slice(0, 15);
+        const list = el("div", { class: "leader-list" });
+
+        if (rows.length === 0) {
+          list.appendChild(el("p", { class: "field-hint", text: "Noch keine Teilnehmenden im Raum." }));
+        } else {
+          rows.forEach((p, idx) => {
+            list.appendChild(el("div", { class: "leader-row" },
+              el("div", { class: "leader-left" },
+                el("span", { class: "leader-rank tabular", text: `${idx + 1}.` }),
+                createSvgAvatar(p.avatar),
+                el("span", { class: "leader-name", text: p.pseudonym })
+              ),
+              el("div", { class: "leader-score tabular" },
+                p.last_delta > 0 ? el("span", { class: "leader-delta", text: `+${p.last_delta}` }) : null,
+                el("span", { class: "leader-points", text: `${p.score} P.` })
+              )
+            ));
+          });
+        }
+
+        return el("section", { class: "panel" },
+          el("div", { class: "panel-header" },
+            el("h3", { class: "panel-title", text: "Rangliste (anonym)" }),
+            isTeacher ? el("span", {
+              class: "meta-line",
+              text: room.show_leaderboard ? "Für alle sichtbar" : "Nur Lehrkraft"
+            }) : null
+          ),
+          list
+        );
+      }
+
+      // =====================================================================
+      // View 1: Startseite (Login, Pseudonym & Avatar-Auswahl)
+      // =====================================================================
+      function renderLanding() {
+        const isStudent = state.authTab === "student";
+
+        const avatarGrid = el("div", { class: "avatar-grid", role: "radiogroup", "aria-label": "Avatar auswählen" });
+        AVATARS.forEach((av) => {
+          const selected = state.joinAvatar === av.id;
+          const btn = el("button", {
+            type: "button",
+            class: `avatar-btn${selected ? " selected" : ""}`,
+            role: "radio",
+            "aria-checked": selected,
+            "aria-label": av.label,
+            title: av.label,
+            onClick: () => {
+              state.joinAvatar = av.id;
+              render(true);
+            }
+          });
+          btn.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${av.svg}</svg>`;
+          avatarGrid.appendChild(btn);
+        });
+
+        const studentForm = el("form", { class: "stack-sm", onSubmit: handleStudentJoin },
+          el("div", { class: "field" },
+            el("label", { for: "join-room-code", text: "Raumcode" }),
+            el("input", {
+              id: "join-room-code",
+              class: "input input-code",
+              type: "text",
+              placeholder: "z. B. KI10A",
+              maxlength: "16",
+              autocomplete: "off",
+              value: state.joinRoomCode,
+              onInput: (e) => { state.joinRoomCode = e.target.value; }
+            })
+          ),
+          el("div", { class: "callout callout-warn", role: "note" },
+            el("strong", { text: "Datenschutz-Hinweis: " }),
+            "Bitte gib NICHT deinen echten Namen ein! Wähle ein fantasievolles Pseudonym (z. B. „PixelPapagei“)."
+          ),
+          el("div", { class: "field" },
+            el("label", { for: "join-pseudonym", text: "Dein Pseudonym" }),
+            el("div", { class: "input-row" },
+              el("input", {
+                id: "join-pseudonym",
+                class: "input",
+                type: "text",
+                placeholder: "z. B. PixelPapagei",
+                maxlength: "28",
+                autocomplete: "off",
+                value: state.joinPseudonym,
+                onInput: (e) => { state.joinPseudonym = e.target.value; }
+              }),
+              el("button", {
+                type: "button",
+                class: "btn",
+                text: "Würfeln",
+                title: "Zufalls-Pseudonym würfeln",
+                onClick: () => {
+                  state.joinPseudonym = randomPseudonym();
+                  state.joinAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
+                  render(true);
+                }
+              })
+            )
+          ),
+          el("div", { class: "field" },
+            el("label", { text: "Avatar wählen" }),
+            avatarGrid
+          ),
+          state.joinError ? el("div", { class: "callout callout-danger", role: "alert", text: state.joinError }) : null,
+          el("button", { type: "submit", class: "btn btn-primary", text: "Raum beitreten" })
+        );
+
+        const teacherForm = el("form", {
+          class: "stack-sm",
+          onSubmit: state.teacherAction === "create" ? handleCreateRoom : handleTeacherLogin
+        },
+          el("div", { class: "segmented", role: "group", "aria-label": "Lehrkraft-Aktion" },
+            el("button", {
+              type: "button",
+              class: `seg-btn${state.teacherAction === "create" ? " active" : ""}`,
+              "aria-pressed": state.teacherAction === "create",
+              text: "Neuen Raum erstellen",
+              onClick: () => { state.teacherAction = "create"; state.teacherFormError = ""; render(true); }
+            }),
+            el("button", {
+              type: "button",
+              class: `seg-btn${state.teacherAction === "login" ? " active" : ""}`,
+              "aria-pressed": state.teacherAction === "login",
+              text: "Bestehenden Raum öffnen",
+              onClick: () => { state.teacherAction = "login"; state.teacherFormError = ""; render(true); }
+            })
+          ),
+          el("div", { class: "field" },
+            el("label", { for: "teacher-room-code", text: "Raumcode" }),
+            el("div", { class: "input-row" },
+              el("input", {
+                id: "teacher-room-code",
+                class: "input input-code",
+                type: "text",
+                maxlength: "16",
+                placeholder: "z. B. KI10A",
+                autocomplete: "off",
+                value: state.teacherFormCode,
+                onInput: (e) => { state.teacherFormCode = e.target.value; }
+              }),
+              state.teacherAction === "create" ? el("button", {
+                type: "button",
+                class: "btn",
+                text: "Neu",
+                title: "Zufälligen Raumcode erzeugen",
+                onClick: () => {
+                  state.teacherFormCode = randomRoomCode();
+                  render(true);
+                }
+              }) : null
+            )
+          ),
+          el("div", { class: "field" },
+            el("label", { for: "teacher-pin", text: "Lehrkraft-PIN" }),
+            el("input", {
+              id: "teacher-pin",
+              class: "input mono",
+              type: "password",
+              placeholder: "mindestens 4 Zeichen",
+              autocomplete: "off",
+              value: state.teacherFormPin,
+              onInput: (e) => { state.teacherFormPin = e.target.value; }
+            }),
+            el("span", {
+              class: "field-hint",
+              text: IS_DEMO_MODE
+                ? "Im lokalen Demo-Modus merkt sich dein Browser diese PIN für den Test-Raum."
+                : "Die PIN wird auf dem Server verschlüsselt gespeichert (bcrypt) und schützt Moderation & Löschung."
+            })
+          ),
+          state.teacherFormError ? el("div", { class: "callout callout-danger", role: "alert", text: state.teacherFormError }) : null,
+          el("button", {
+            type: "submit",
+            class: "btn btn-primary",
+            text: state.teacherAction === "create" ? "Raum erstellen & öffnen" : "Als Lehrkraft anmelden"
+          })
+        );
+
+        return el("div", { class: "landing-hero" },
+          el("div", { class: "hero-copy" },
+            el("div", { class: "hero-kicker", text: "Informatik Klasse 10 · Interaktives Klassenspiel" }),
+            el("h1", { class: "hero-title", text: "Wie Sprachmodelle denken – vom Token zur Halluzination" }),
+            el("p", {
+              class: "hero-lead",
+              text: "Spielt gemeinsam ein großes Sprachmodell nach: Schlagt jeweils genau ein nächstes Wort vor, stimmt nur für fremde Vorschläge ab und beobachtet live, wie Wahrscheinlichkeit, Temperature und Halluzinationen entstehen."
+            }),
+            el("div", { class: "concept-strip" },
+              el("div", { class: "concept-item" },
+                el("h3", { text: "Temp = 0" }),
+                el("p", { text: "Immer das wahrscheinlichste nächste Wort wird gewählt." })
+              ),
+              el("div", { class: "concept-item" },
+                el("h3", { text: "Hohe Temp" }),
+                el("p", { text: "Ein gewichtetes Zufallsrad bringt kreative Überraschungen." })
+              ),
+              el("div", { class: "concept-item" },
+                el("h3", { text: "Halluzination" }),
+                el("p", { text: "Sprachlich überzeugend klingt oft genauso wie wahr." })
+              )
+            ),
+            el("div", { class: "privacy-summary" },
+              el("div", {},
+                el("strong", { text: "Datensparsam & transparent: " }),
+                "Keine E-Mails, keine Klarnamen, keine Benutzerkonten, keine Cookies, keine externen Schriftarten oder CDNs."
+              ),
+              el("div", {},
+                "Gespeichert werden ausschließlich Raumcode, Pseudonym, gewählter Avatar sowie abgegebene Wörter, Stimmen und Punkte in einer Supabase-Datenbank. Nach dem Unterricht löscht die Lehrkraft den gesamten Raum per Klick."
+              ),
+              el("div", { class: "row-actions" },
+                el("button", {
+                  type: "button",
+                  class: "btn btn-sm",
+                  text: "Datenschutz & gespeicherte Daten ansehen",
+                  onClick: () => { state.modal = "privacy"; renderModal(); }
+                })
+              )
+            )
+          ),
+          el("section", { class: "panel", "aria-label": "Beitritt und Lehrkraft-Login" },
+            el("div", { class: "panel-header" },
+              el("div", { class: "segmented", role: "tablist", "aria-label": "Rolle wählen" },
+                el("button", {
+                  type: "button",
+                  role: "tab",
+                  class: `seg-btn${isStudent ? " active" : ""}`,
+                  "aria-selected": isStudent,
+                  "aria-pressed": isStudent,
+                  text: "Schülerinnen & Schüler",
+                  onClick: () => { state.authTab = "student"; render(true); }
+                }),
+                el("button", {
+                  type: "button",
+                  role: "tab",
+                  class: `seg-btn${!isStudent ? " active" : ""}`,
+                  "aria-selected": !isStudent,
+                  "aria-pressed": !isStudent,
+                  text: "Lehrkraft",
+                  onClick: () => { state.authTab = "teacher"; render(true); }
+                })
+              )
+            ),
+            isStudent ? studentForm : teacherForm
+          )
+        );
+      }
+
+      // =====================================================================
+      // View 2: Lehrkraft-Ansicht (inkl. Beamer-Modus & Schnellmoderation)
+      // =====================================================================
+      function renderTeacherComposer(currentRound) {
+        const isChain = Boolean(state.continuingFromRoundId && currentRound);
+        const modeId = isChain ? state.chainModeOverride : state.composerMode;
+        const modeObj = MODES[modeId] || MODES.temp0;
+
+        const modeCards = el("div", { class: "mode-grid" });
+        Object.values(MODES).forEach((m) => {
+          const selected = modeId === m.id;
+          modeCards.appendChild(el("button", {
+            type: "button",
+            class: `mode-card ${m.id}${selected ? " selected" : ""}`,
+            onClick: () => {
+              if (isChain) {
+                state.chainModeOverride = m.id;
+              } else {
+                state.composerMode = m.id;
+                state.composerPrompt = m.presets[0];
+              }
+              render(true);
+            }
+          },
+            el("div", { class: "mode-card-title", text: m.label }),
+            el("div", { class: "mode-card-desc", text: m.teacherDesc })
+          ));
+        });
+
+        const previewObj = isChain
+          ? {
+              mode: modeId,
+              prompt_prefix: currentRound.prompt_prefix,
+              chosen_tokens: currentRound.chosen_tokens,
+              round_number: currentRound.round_number + 1,
+              step_number: currentRound.step_number + 1
+            }
+          : {
+              mode: modeId,
+              prompt_prefix: String(state.composerPrompt || "").trim().replace(/\s*(\.\.\.|…|_+)\s*$/, "") || "Dein Satzanfang",
+              chosen_tokens: [],
+              round_number: 0
+            };
+
+        const presetSection = !isChain ? el("div", { class: "field" },
+          el("label", { text: `Satz-Vorlagen für „${modeObj.shortLabel}“` }),
+          el("div", { class: "preset-list" },
+            modeObj.presets.map((p) => el("button", {
+              type: "button",
+              class: "preset-btn",
+              text: `${p} ...`,
+              onClick: () => {
+                state.composerPrompt = p;
+                render(true);
+              }
+            }))
+          )
+        ) : null;
+
+        const promptField = !isChain ? el("div", { class: "field" },
+          el("label", { for: "composer-prompt", text: "Eigener Satzanfang" }),
+          el("input", {
+            id: "composer-prompt",
+            class: "input",
+            type: "text",
+            maxlength: "300",
+            value: state.composerPrompt,
+            onInput: (e) => {
+              state.composerPrompt = e.target.value;
+              const live = document.getElementById("composer-preview-prefix");
+              if (live) {
+                live.textContent = String(e.target.value || "").trim().replace(/\s*(\.\.\.|…|_+)\s*$/, "") || "Dein Satzanfang";
+              }
+            }
+          })
+        ) : null;
+
+        const contField = !isChain ? el("div", { class: "field" },
+          el("label", { text: "Fortsetzungs-Modus" }),
+          el("div", { class: "segmented", role: "group", "aria-label": "Fortsetzungs-Modus" },
+            el("button", {
+              type: "button",
+              class: `seg-btn${state.composerContinuation === "single" ? " active" : ""}`,
+              "aria-pressed": state.composerContinuation === "single",
+              text: "Nur ein Wort anhängen",
+              onClick: () => { state.composerContinuation = "single"; render(true); }
+            }),
+            el("button", {
+              type: "button",
+              class: `seg-btn${state.composerContinuation === "chain" ? " active" : ""}`,
+              "aria-pressed": state.composerContinuation === "chain",
+              text: "Satz immer weiter (Ketten-Modus)",
+              onClick: () => { state.composerContinuation = "chain"; render(true); }
+            })
+          )
+        ) : null;
+
+        return el("div", { class: "stack" },
+          renderSentenceBox(previewObj, {
+            showBlank: true,
+            prefixId: isChain ? null : "composer-preview-prefix",
+            caption: isChain
+              ? `Live-Satz-Vorschau · Nächster Token-Schritt (${currentRound.step_number + 1})`
+              : "Live-Satz-Vorschau vor dem Start"
+          }),
+          el("section", { class: "panel stack-sm" },
+            el("div", { class: "panel-header" },
+              el("h2", {
+                class: "panel-title",
+                text: isChain ? "Nächstes Wort an diesen Satz anhängen" : "Neue Runde konfigurieren"
+              }),
+              isChain ? el("button", {
+                type: "button",
+                class: "btn btn-sm",
+                text: "Stattdessen neuen Satz starten",
+                onClick: () => { state.continuingFromRoundId = null; render(true); }
+              }) : null
+            ),
+            el("div", { class: "field" },
+              el("label", { text: "Rundentyp wählen (jederzeit frei wechselbar)" }),
+              modeCards
+            ),
+            presetSection,
+            promptField,
+            contField,
+            modeId === "temp_high" ? el("div", { class: "field" },
+              el("label", { text: "Auswahl im Zufallsrad" }),
+              el("div", { class: "segmented" },
+                el("button", {
+                  type: "button",
+                  class: `seg-btn${state.composerWheelScope === "top3" ? " active" : ""}`,
+                  "aria-pressed": state.composerWheelScope === "top3",
+                  text: "Top 3 Optionen",
+                  onClick: () => { state.composerWheelScope = "top3"; render(true); }
+                }),
+                el("button", {
+                  type: "button",
+                  class: `seg-btn${state.composerWheelScope === "all" ? " active" : ""}`,
+                  "aria-pressed": state.composerWheelScope === "all",
+                  text: "Alle Optionen",
+                  onClick: () => { state.composerWheelScope = "all"; render(true); }
+                })
+              )
+            ) : null,
+            el("div", { class: "row-actions", style: "margin-top:0.35rem;" },
+              el("button", {
+                type: "button",
+                class: "btn btn-primary",
+                text: isChain ? "Nächsten Token-Schritt starten" : "Runde jetzt starten",
+                onClick: handleStartRound
+              }),
+              currentRound && !state.continuingFromRoundId ? el("button", {
+                type: "button",
+                class: "btn",
+                text: "Zur aktuellen Runde zurück",
+                onClick: () => { state.composerOpen = false; render(true); }
+              }) : null
+            )
+          )
+        );
+      }
+
+      function renderModerationPanel(round) {
+        const list = Array.isArray(round.moderation_list) ? round.moderation_list : [];
+        const wrap = el("div", { class: "mod-list" });
+        if (list.length === 0) {
+          wrap.appendChild(el("p", { class: "field-hint", text: "Warte auf eingehende Wörter der Klasse …" }));
+        } else {
+          list.forEach((sub) => {
+            wrap.appendChild(el("div", { class: `mod-row${sub.blocked ? " is-blocked" : ""}` },
+              el("div", { class: "mod-info" },
+                createSvgAvatar(sub.avatar),
+                el("div", { style: "min-width:0;" },
+                  el("div", { class: "mod-word", text: sub.word }),
+                  el("div", { class: "mod-author", text: sub.pseudonym })
+                )
+              ),
+              el("button", {
+                type: "button",
+                class: `btn btn-sm${sub.blocked ? "" : " btn-danger"}`,
+                text: sub.blocked ? "Freigeben" : "Ausblenden",
+                onClick: () => handleModerate(sub.id, !sub.blocked)
+              })
+            ));
+          });
+        }
+        return el("section", { class: "panel hide-in-beamer" },
+          el("div", { class: "panel-header" },
+            el("h3", { class: "panel-title", text: "Schnellmoderation (nur Lehrkraft)" }),
+            el("span", { class: "meta-line tabular", text: `${round.submission_count} frei · ${round.blocked_count} gesperrt` })
+          ),
+          el("p", {
+            class: "field-hint",
+            style: "margin-bottom:0.65rem;",
+            text: "Diese Liste wird im Beamer-Modus und für Schülerinnen & Schüler ausgeblendet."
+          }),
+          wrap
+        );
+      }
+
+      function renderTeacherView() {
+        const snap = state.snapshot;
+        if (!snap) return el("div", { class: "panel", text: "Lade Raumdaten …" });
+        const room = snap.room;
+        const round = snap.current_round;
+        const totalParticipants = snap.participant_count || 0;
+
+        const toolbar = el("div", { class: "workspace-toolbar" },
+          el("div", { class: "room-identity" },
+            el("span", { class: "meta-line", text: "Raumcode" }),
+            el("span", { class: "room-code-display", text: room.code }),
+            el("span", { class: "meta-line tabular", text: `· ${totalParticipants} Teilnehmende` })
+          ),
+          el("div", { class: "toolbar-controls" },
+            el("button", {
+              type: "button",
+              class: `btn btn-sm${state.beamerMode ? " btn-active-toggle" : ""}`,
+              text: state.beamerMode ? "Beamer-Modus beenden" : "Beamer-Modus",
+              onClick: () => {
+                state.beamerMode = !state.beamerMode;
+                document.body.classList.toggle("beamer-mode", state.beamerMode);
+                saveTeacherSession();
+                render(true);
+              }
+            }),
+            el("button", {
+              type: "button",
+              class: `btn btn-sm${room.show_leaderboard ? " btn-active-toggle" : ""}`,
+              text: room.show_leaderboard ? "Rangliste: sichtbar" : "Rangliste: ausgeblendet",
+              onClick: () => handleUpdateSettings({ show_leaderboard: !room.show_leaderboard })
+            }),
+            el("button", {
+              type: "button",
+              class: "btn btn-sm hide-in-beamer",
+              text: "Abmelden",
+              onClick: handleLeaveSession
+            })
+          )
+        );
+
+        let leftCol;
+        if (!round || state.composerOpen) {
+          leftCol = renderTeacherComposer(round);
+        } else {
+          const isCollecting = round.status === "collecting";
+          const isVoting = round.status === "voting";
+          const isRevealed = round.status === "revealed";
+          const isFinished = round.status === "finished";
+          const showWheel = round.mode === "temp_high" && (isRevealed || isFinished);
+
+          const phaseHeading = isCollecting
+            ? "Schritt 1: Wort-Abgabe läuft"
+            : isVoting
+              ? "Schritt 2: Voting läuft (nur fremde Wörter)"
+              : isRevealed && round.mode === "temp_high" && !round.winning_word
+                ? "Schritt 3: Bereit für das Zufallsrad"
+                : "Schritt 3: Auswertung";
+
+          const progressCurrent = isCollecting ? round.submission_count : round.vote_count;
+          const progressPct = totalParticipants > 0 ? Math.min(100, (progressCurrent / totalParticipants) * 100) : 0;
+
+          const actionButtons = el("div", { class: "row-actions" });
+          if (isCollecting) {
+            actionButtons.appendChild(el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              text: "Voting starten",
+              disabled: round.submission_count < 1,
+              onClick: () => handleStartVoting(round.id)
+            }));
+            actionButtons.appendChild(el("button", {
+              type: "button",
+              class: "btn hide-in-beamer",
+              text: "Runde verwerfen / neu",
+              onClick: () => handleFinishRoundAndNew(round)
+            }));
+          } else if (isVoting) {
+            actionButtons.appendChild(el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              text: round.mode === "temp_high" ? "Voting beenden & Zufallsrad zeigen" : "Voting beenden & auswerten",
+              onClick: () => handleCloseVotingAndEvaluate(round)
+            }));
+          } else if (isRevealed || isFinished) {
+            if (round.mode === "hallucination" && round.winning_word) {
+              actionButtons.appendChild(el("button", {
+                type: "button",
+                class: round.hallucination_revealed ? "btn btn-active-toggle" : "btn btn-primary",
+                text: round.hallucination_revealed ? "Auflösung ausblenden" : "Halluzination aufdecken",
+                onClick: () => handleToggleHallucinationReveal(round)
+              }));
+            }
+            if (round.winning_word) {
+              actionButtons.appendChild(el("button", {
+                type: "button",
+                class: "btn btn-primary",
+                text: "Nächstes Wort anhängen (weiter mit diesem Satz)",
+                onClick: () => {
+                  state.continuingFromRoundId = round.id;
+                  state.chainModeOverride = round.mode;
+                  state.composerOpen = true;
+                  render(true);
+                }
+              }));
+              actionButtons.appendChild(el("button", {
+                type: "button",
+                class: "btn",
+                text: "Satz hier beenden & neue Runde starten",
+                onClick: () => handleFinishRoundAndNew(round)
+              }));
+            }
+          }
+
+          leftCol = el("div", { class: "stack" },
+            renderSentenceBox(round, { showBlank: !round.winning_word }),
+            (round.mode === "hallucination" && round.hallucination_revealed) ? renderHallucinationBanner(round) : null,
+            round.winning_word ? el("div", { class: "winner-callout" },
+              el("div", {},
+                el("div", { class: "meta-line", text: round.mode === "temp_high" ? "Vom Zufallsrad gewählt" : "Gewähltes nächstes Wort" }),
+                el("div", { class: "winner-word-big", text: round.winning_word })
+              ),
+              el("div", { class: "meta-line", text: (MODES[round.mode] || MODES.temp0).pointsText })
+            ) : null,
+            el("section", { class: "panel stack-sm" },
+              el("div", { class: "panel-header" },
+                el("h2", { class: "panel-title", text: phaseHeading }),
+                el("span", {
+                  class: "meta-line tabular",
+                  text: isCollecting
+                    ? `${round.submission_count} von ${totalParticipants} abgegeben`
+                    : isVoting
+                      ? `${round.vote_count} von ${totalParticipants} abgestimmt`
+                      : `${round.unique_option_count} unterschiedliche Wörter`
+                })
+              ),
+              (isCollecting || isVoting) ? el("div", { class: "progress-bar-wrap" },
+                el("div", { class: "progress-bar-fill", style: `width: ${progressPct.toFixed(0)}%` })
+              ) : null,
+              isCollecting ? el("p", {
+                class: "field-hint",
+                text: "Eingereichte Wörter sind für Schülerinnen und Schüler jetzt noch unsichtbar (kein Abschreiben)."
+              }) : null,
+              isVoting ? el("div", { class: "callout callout-info" },
+                "Schülerinnen und Schüler dürfen ",
+                el("strong", { text: "nur für andere Wörter" }),
+                " abstimmen – ihr eigenes Wort ist automatisch gesperrt."
+              ) : null,
+              showWheel ? renderWheelSection(round, true) : null,
+              (isRevealed || isFinished) ? renderDistribution(round, room) : null,
+              actionButtons
+            )
+          );
+        }
+
+        // Rechte Spalte: Moderation + Raum-Einstellungen + Leaderboard + Löschen
+        const settingsPanel = el("section", { class: "panel hide-in-beamer" },
+          el("h3", { class: "panel-title", style: "margin-bottom:0.5rem;", text: "Raum-Einstellungen" }),
+          el("div", { class: "setting-row" },
+            el("span", { text: "Verteilungs-Basis" }),
+            el("button", {
+              type: "button",
+              class: `toggle-btn${room.scoring_basis === "combined" ? " on" : ""}`,
+              text: room.scoring_basis === "combined" ? "Abgaben + Stimmen" : "Nur Stimmen",
+              onClick: () => handleUpdateSettings({
+                scoring_basis: room.scoring_basis === "combined" ? "votes_only" : "combined"
+              })
+            })
+          ),
+          el("div", { class: "setting-row" },
+            el("span", { text: "Punkte bei Halluzination" }),
+            el("button", {
+              type: "button",
+              class: `toggle-btn${room.hallucination_points ? " on" : ""}`,
+              text: room.hallucination_points ? "Aktiv (+2/+1)" : "Deaktiviert",
+              onClick: () => handleUpdateSettings({ hallucination_points: !room.hallucination_points })
+            })
+          ),
+          el("div", { class: "setting-row" },
+            el("span", { text: "Rangliste auf Beamer / SuS" }),
+            el("button", {
+              type: "button",
+              class: `toggle-btn${room.show_leaderboard ? " on" : ""}`,
+              text: room.show_leaderboard ? "Eingeblendet" : "Ausgeblendet",
+              onClick: () => handleUpdateSettings({ show_leaderboard: !room.show_leaderboard })
+            })
+          ),
+          el("hr", { class: "divider", style: "margin:0.85rem 0;" }),
+          el("button", {
+            type: "button",
+            class: "btn btn-danger",
+            style: "width:100%;",
+            text: "Raum & alle Schülerdaten unwiderruflich löschen",
+            onClick: () => {
+              state.deleteConfirmInput = "";
+              state.deleteError = "";
+              state.modal = "delete";
+              renderModal();
+            }
+          })
+        );
+
+        const rightCol = el("aside", { class: "stack" },
+          (round && (round.status === "collecting" || round.status === "voting")) ? renderModerationPanel(round) : null,
+          room.show_leaderboard || !state.beamerMode
+            ? renderLeaderboardPanel(snap.leaderboard, room, true)
+            : null,
+          settingsPanel
+        );
+
+        return el("div", {},
+          toolbar,
+          el("div", { class: "teacher-grid" },
+            el("div", { class: state.beamerMode && !room.show_leaderboard ? "beamer-expand" : "" }, leftCol),
+            rightCol
+          )
+        );
+      }
+
+      // =====================================================================
+      // View 3: Schüler-Ansicht (iPad-optimiert, Reload-sicher)
+      // =====================================================================
+      function renderStudentView() {
+        const snap = state.snapshot;
+        if (!snap) return el("div", { class: "panel", text: "Verbinde mit dem Klassenraum …" });
+        const room = snap.room;
+        const round = snap.current_round;
+        const me = snap.me || { pseudonym: state.pseudonym, avatar: state.avatar, score: 0, last_delta: 0 };
+
+        const identityBar = el("div", { class: "student-identity-bar" },
+          el("div", { class: "student-id-left" },
+            createSvgAvatar(me.avatar, "avatar-lg"),
+            el("div", {},
+              el("div", { class: "student-name", text: me.pseudonym }),
+              el("div", { class: "meta-line tabular", text: `Raum ${room.code} · ${me.score} Punkte${me.last_delta > 0 ? ` (+${me.last_delta})` : ""}` })
+            )
+          ),
+          el("button", {
+            type: "button",
+            class: "btn btn-sm",
+            text: "Raum verlassen",
+            onClick: handleLeaveSession
+          })
+        );
+
+        let bodyContent;
+        if (!round) {
+          bodyContent = el("section", { class: "panel stack-sm", style: "text-align:center;padding:2.5rem 1.5rem;" },
+            el("h2", { text: "Du bist im Raum!" }),
+            el("p", { class: "field-hint", text: "Warte kurz – die Lehrkraft startet gleich die nächste Runde." })
+          );
+        } else if (round.status === "collecting") {
+          const mySub = round.my_submission;
+          const modeObj = MODES[round.mode] || MODES.temp0;
+
+          bodyContent = el("div", { class: "stack" },
+            renderSentenceBox(round, { isStudent: true, showBlank: true }),
+            el("section", { class: "panel stack-sm" },
+              el("h2", { class: "panel-title", text: modeObj.studentHint }),
+              (mySub && mySub.blocked) ? el("div", { class: "callout callout-danger", role: "alert" },
+                el("strong", { text: "Wort ausgeblendet: " }),
+                mySub.block_reason || "Bitte gib ein anderes passendes Wort ein."
+              ) : null,
+              (mySub && !mySub.blocked) ? el("div", { class: "callout callout-ok" },
+                "Dein Wort ",
+                el("strong", { text: mySub.word }),
+                " wurde abgegeben! Du kannst es noch ändern, solange die Eingabe läuft. Die Wörter der anderen bleiben bis zum Voting geheim."
+              ) : null,
+              el("form", { class: "stack-sm", onSubmit: handleStudentSubmitWord },
+                el("div", { class: "field" },
+                  el("label", { for: "student-word-input", text: "Genau EIN nächstes Wort (ohne Leerzeichen, max. 30 Zeichen)" }),
+                  el("input", {
+                    id: "student-word-input",
+                    class: "input word-input-lg",
+                    type: "text",
+                    maxlength: "30",
+                    autocomplete: "off",
+                    autocapitalize: "sentences",
+                    placeholder: mySub && !mySub.blocked ? `Bisher: ${mySub.word}` : "Dein Wort …",
+                    value: state.studentWordInput,
+                    onInput: (e) => {
+                      state.studentWordInput = e.target.value;
+                      if (state.studentWordError && !/\s/.test(e.target.value.trim())) {
+                        state.studentWordError = "";
+                      }
+                    }
+                  })
+                ),
+                state.studentWordError ? el("div", { class: "callout callout-danger", role: "alert", text: state.studentWordError }) : null,
+                el("button", {
+                  type: "submit",
+                  class: "btn btn-primary",
+                  disabled: state.studentSubmitting,
+                  text: (mySub && !mySub.blocked) ? "Wort aktualisieren" : "Wort abgeben"
+                })
+              )
+            )
+          );
+        } else if (round.status === "voting") {
+          const mySub = round.my_submission;
+          const myNorm = (mySub && !mySub.blocked) ? mySub.normalized_word : null;
+          const options = Array.isArray(round.options) ? round.options : [];
+          const onlyOne = Boolean(round.only_one_option);
+
+          const voteGrid = el("div", { class: "vote-grid" });
+          options.forEach((opt) => {
+            const isOwn = Boolean(myNorm && myNorm === opt.normalized_word);
+            const locked = isOwn && !onlyOne;
+            const selected = round.my_vote === opt.normalized_word;
+
+            let subText = `${opt.submissions_count}× eingereicht`;
+            if (locked) subText = "Dein eigenes Wort – bitte wähle ein anderes!";
+            else if (isOwn && onlyOne) subText = "Einziges Wort in dieser Runde (Ausnahme erlaubt)";
+            else if (selected) subText = "Deine Stimme ist gespeichert";
+
+            voteGrid.appendChild(el("button", {
+              type: "button",
+              class: `vote-btn${locked ? " is-own" : ""}${selected ? " is-selected" : ""}`,
+              disabled: locked,
+              onClick: () => handleStudentVote(opt.normalized_word)
+            },
+              el("span", { class: "vote-word", text: opt.display_word }),
+              el("span", { class: "vote-sub", text: subText })
+            ));
+          });
+
+          bodyContent = el("div", { class: "stack" },
+            renderSentenceBox(round, { isStudent: true, showBlank: true }),
+            el("section", { class: "panel stack-sm" },
+              el("div", { class: "panel-header" },
+                el("h2", { class: "panel-title", text: "Stimme für ein anderes Wort ab!" }),
+                el("span", { class: "meta-line tabular", text: `${round.vote_count} Stimmen abgegeben` })
+              ),
+              onlyOne ? el("div", {
+                class: "callout callout-info",
+                text: "Alle haben exakt dasselbe einzige Wort eingereicht – deshalb darfst du ausnahmsweise auch dafür abstimmen."
+              }) : null,
+              voteGrid
+            )
+          );
+        } else {
+          // Revealed / Finished
+          bodyContent = el("div", { class: "stack" },
+            renderSentenceBox(round, { isStudent: true, showBlank: !round.winning_word }),
+            (round.mode === "hallucination" && round.hallucination_revealed) ? renderHallucinationBanner(round) : null,
+            round.winning_word ? el("div", { class: "winner-callout" },
+              el("div", {},
+                el("div", { class: "meta-line", text: round.mode === "temp_high" ? "Vom Zufallsrad gezogen" : "Gewähltes nächstes Wort" }),
+                el("div", { class: "winner-word-big", text: round.winning_word })
+              ),
+              el("div", { class: "meta-line tabular", text: me.last_delta > 0 ? `Du hast +${me.last_delta} Punkt(e) erhalten!` : "Diesmal +0 Punkte" })
+            ) : el("div", { class: "callout callout-info", text: "Die Lehrkraft dreht gleich das Zufallsrad …" }),
+            round.mode === "temp_high" ? el("section", { class: "panel" }, renderWheelSection(round, false)) : null,
+            el("section", { class: "panel stack-sm" },
+              el("h2", { class: "panel-title", text: "Wahrscheinlichkeitsverteilung der Klasse" }),
+              renderDistribution(round, room)
+            ),
+            snap.room.show_leaderboard ? renderLeaderboardPanel(snap.leaderboard, room, false) : null
+          );
+        }
+
+        return el("div", { class: "student-wrap" }, identityBar, bodyContent);
+      }
+
+      // =====================================================================
+      // Modals: Datenschutz, Informatik-Brille, Historie, Raum löschen
+      // =====================================================================
+      function closeModal() {
+        state.modal = null;
+        renderModal();
+      }
+
+      function renderModal() {
+        const root = document.getElementById("modal-root");
+        root.innerHTML = "";
+        if (!state.modal) return;
+
+        let card;
+        if (state.modal === "privacy") {
+          card = el("div", { class: "modal-card", role: "dialog", "aria-modal": "true", "aria-label": "Datenschutz und gespeicherte Daten" },
+            el("div", { class: "modal-header" },
+              el("h2", { class: "modal-title", text: "Datenschutz & gespeicherte Daten" }),
+              el("button", { type: "button", class: "btn btn-sm", text: "Schließen", onClick: closeModal })
+            ),
+            el("p", {
+              text: "NextToken wurde nach dem Prinzip der Datenminimierung speziell für den Informatikunterricht entwickelt."
+            }),
+            el("div", { class: "glossary-grid" },
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "Welche Daten werden gespeichert?" }),
+                el("p", { text: "Nur Raumcode, frei gewähltes Pseudonym (keine Klarnamen!), gewählter Avatar, eingereichte Wörter, abgegebene Stimmen und Spielpunkte." })
+              ),
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "Was wird NICHT gespeichert?" }),
+                el("p", { text: "Keine E-Mail-Adressen, keine Passwörter für Lernende, keine Klarnamen, keine Tracking-Cookies, keine Analytics und keinerlei Kontakte zu externen Schriftarten- oder CDN-Servern." })
+              ),
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "Wo liegen die Daten und wann werden sie gelöscht?" }),
+                el("p", {
+                  text: IS_DEMO_MODE
+                    ? "Aktuell läuft der lokale Demo-Modus: Alle Daten liegen ausschließlich lokal in deinem Browser."
+                    : "Die Spieldaten liegen während des Unterrichts in der konfigurierten Supabase-Datenbank (empfohlen: EU-Region). Nach der Stunde löscht die Lehrkraft den Raum inklusive aller Schülerdaten per Klick."
+                })
+              ),
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "Wofür wird sessionStorage im Browser genutzt?" }),
+                el("p", { text: "Nur damit dein iPad bei einem versehentlichen Neuladen der Seite automatisch deinen aktuellen Raumcode, Avatar und dein Pseudonym behält. Beim Schließen des Tabs verschwindet dieser Speicher." })
+              )
+            )
+          );
+        } else if (state.modal === "glossary") {
+          const hist = (state.snapshot && state.snapshot.history) ? state.snapshot.history : [];
+          const exTemp0 = hist.find((h) => h.mode === "temp0");
+          const exHigh = hist.find((h) => h.mode === "temp_high");
+          const exHall = hist.find((h) => h.mode === "hallucination");
+
+          const exampleLine = (h, fallback) => {
+            if (!h) return el("div", { class: "glossary-example", text: fallback });
+            const top = h.options && h.options[0];
+            return el("div", {
+              class: "glossary-example",
+              text: `Euer Klassen-Beispiel (Runde ${h.round_number}): „${h.prompt_prefix} ${h.winning_word}“${top ? ` (Top-Option: „${top.display_word}“ mit ${formatPercent(top.percent)})` : ""}`
+            });
+          };
+
+          card = el("div", { class: "modal-card", role: "dialog", "aria-modal": "true", "aria-label": "Informatik-Brille Glossar" },
+            el("div", { class: "modal-header" },
+              el("h2", { class: "modal-title", text: "Informatik-Brille: 4 Kernbegriffe" }),
+              el("button", { type: "button", class: "btn btn-sm", text: "Schließen", onClick: closeModal })
+            ),
+            el("p", { class: "field-hint", text: "Erklärt anhand eurer eigenen Klassenergebnisse:" }),
+            el("div", { class: "glossary-grid" },
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "1. Token" }),
+                el("p", { text: "Sprachmodelle verarbeiten Text nicht als ganze Sätze auf einmal, sondern Stück für Stück in kleinen Bausteinen (Tokens – oft Wörter oder Wortteile). Ein Text entsteht, indem immer genau ein nächstes Token angehängt wird." }),
+                exampleLine(hist[hist.length - 1], "In jeder Runde habt ihr gemeinsam genau ein nächstes Wort-Token bestimmt.")
+              ),
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "2. Wahrscheinlichkeitsverteilung" }),
+                el("p", { text: "Zu jedem möglichen nächsten Token berechnet das Modell eine Wahrscheinlichkeit. Alle Werte zusammen ergeben 100 %. Im Spiel entsteht diese Verteilung aus euren Einreichungen und Voting-Stimmen." }),
+                exampleLine(exTemp0, "Spielt eine Runde „Temp = 0“, um euer erstes Balkendiagramm hier zu sehen.")
+              ),
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "3. Temperature" }),
+                el("p", { text: "Die Temperature steuert, wie mutig das Modell aus der Verteilung auswählt. Bei Temperature = 0 gewinnt immer der Spitzenreiter. Bei hoher Temperature wird zufällig gewichtet gezogen – auch Platz 2 oder 3 haben echte Chancen." }),
+                exampleLine(exHigh, "Spielt eine Runde „Hohe Temp“, um das gewichtete Zufallsrad live zu erleben.")
+              ),
+              el("div", { class: "glossary-entry" },
+                el("h4", { text: "4. Halluzination" }),
+                el("p", { text: "Abstimmung nach „klingt plausibel“ statt „ist wahr“! Weil Sprachmodelle statistische Fortsetzungen statt geprüfter Fakten berechnen, können sie selbstbewusst falsche Antworten erzeugen." }),
+                exampleLine(exHall, "Spielt eine „Halluzinations-Falle“, um diesen Effekt an euren eigenen Antworten aufzudecken.")
+              )
+            )
+          );
+        } else if (state.modal === "history") {
+          const hist = (state.snapshot && state.snapshot.history) ? state.snapshot.history : [];
+          const items = hist.length === 0
+            ? el("p", { class: "field-hint", text: "Es wurden noch keine Runden abgeschlossen." })
+            : el("div", {},
+                hist.map((h) => {
+                  const m = MODES[h.mode] || MODES.temp0;
+                  const topSummary = (h.options || []).slice(0, 3)
+                    .map((o) => `${o.display_word} (${formatPercent(o.percent)})`)
+                    .join(" · ");
+                  const sentence = el("div", { class: "history-sentence" });
+                  sentence.appendChild(document.createTextNode(h.prompt_prefix));
+                  for (const tok of (h.chosen_tokens || [])) {
+                    sentence.appendChild(document.createTextNode(" "));
+                    sentence.appendChild(el("span", { class: `token-chip ${tok.mode || h.mode}`, text: tok.word }));
+                  }
+                  return el("div", { class: "history-item" },
+                    el("div", { class: "meta-line tabular" },
+                      el("strong", { text: `Runde ${h.round_number}` }),
+                      `· Schritt ${h.step_number} · ${m.shortLabel}`
+                    ),
+                    sentence,
+                    el("div", { class: "history-top-opts tabular", text: `Verteilung: ${topSummary || "–"}` })
+                  );
+                })
+              );
+
+          card = el("div", { class: "modal-card", role: "dialog", "aria-modal": "true", "aria-label": "Runden-Historie" },
+            el("div", { class: "modal-header" },
+              el("h2", { class: "modal-title", text: "Runden-Historie" }),
+              el("button", { type: "button", class: "btn btn-sm", text: "Schließen", onClick: closeModal })
+            ),
+            items
+          );
+        } else if (state.modal === "delete") {
+          card = el("div", { class: "modal-card", role: "dialog", "aria-modal": "true", "aria-label": "Raum unwiderruflich löschen" },
+            el("div", { class: "modal-header" },
+              el("h2", { class: "modal-title", text: "Raum & alle Schülerdaten löschen?" }),
+              el("button", { type: "button", class: "btn btn-sm", text: "Abbrechen", onClick: closeModal })
+            ),
+            el("div", { class: "callout callout-danger" },
+              "Diese Aktion löscht den Raum ",
+              el("strong", { text: state.roomCode }),
+              " einschließlich aller Teilnehmenden, Runden, Einreichungen und Stimmen ",
+              el("strong", { text: "unwiderruflich" }),
+              " aus der Datenbank."
+            ),
+            el("form", { class: "stack-sm", onSubmit: handleDeleteRoomConfirm },
+              el("div", { class: "field" },
+                el("label", { for: "delete-confirm-code", text: `Zur Bestätigung den Raumcode „${state.roomCode}“ eintippen:` }),
+                el("input", {
+                  id: "delete-confirm-code",
+                  class: "input input-code",
+                  type: "text",
+                  autocomplete: "off",
+                  placeholder: state.roomCode,
+                  value: state.deleteConfirmInput,
+                  onInput: (e) => { state.deleteConfirmInput = e.target.value; }
+                })
+              ),
+              state.deleteError ? el("div", { class: "callout callout-danger", role: "alert", text: state.deleteError }) : null,
+              el("div", { class: "row-actions" },
+                el("button", { type: "submit", class: "btn btn-danger-solid", text: "Ja, alles unwiderruflich löschen" }),
+                el("button", { type: "button", class: "btn", text: "Abbrechen", onClick: closeModal })
+              )
+            )
+          );
+        }
+
+        const backdrop = el("div", {
+          class: "modal-backdrop",
+          onClick: (e) => { if (e.target === backdrop) closeModal(); }
+        }, card);
+        root.appendChild(backdrop);
+      }
+
+      // =====================================================================
+      // Haupt-Render-Funktion (mit Fokuserhalt während 1,5s-Polling)
+      // =====================================================================
+      function computeRenderKey() {
+        const snap = state.snapshot;
+        const r = snap && snap.current_round;
+        return JSON.stringify({
+          view: state.view,
+          authTab: state.authTab,
+          teacherAction: state.teacherAction,
+          beamer: state.beamerMode,
+          composerOpen: state.composerOpen,
+          continuing: state.continuingFromRoundId,
+          joinErr: state.joinError,
+          tErr: state.teacherFormError,
+          sErr: state.studentWordError,
+          pCount: snap ? snap.participant_count : 0,
+          room: snap ? snap.room : null,
+          round: r ? {
+            id: r.id,
+            status: r.status,
+            sc: r.submission_count,
+            bc: r.blocked_count,
+            vc: r.vote_count,
+            ww: r.winning_word,
+            ws: r.wheel_scope,
+            sp: r.wheel_spin_id,
+            hr: r.hallucination_revealed,
+            mySub: r.my_submission,
+            myVote: r.my_vote,
+            mod: (r.moderation_list || []).map((m) => `${m.id}:${m.blocked ? 1 : 0}:${m.word}`),
+            opts: (r.options || []).map((o) => `${o.normalized_word}:${o.submissions_count}:${o.votes_count}:${o.percent}`)
+          } : null,
+          lb: snap && snap.leaderboard ? snap.leaderboard.map((p) => `${p.id}:${p.score}:${p.last_delta}`) : null
+        });
+      }
+
+      function render(force) {
+        if (!force && state.wheelSpinning) {
+          return;
+        }
+        const nextKey = computeRenderKey();
+        if (!force && nextKey === state.lastRenderKey) {
+          return;
+        }
+        // Fokus sichern, falls der Nutzer gerade im Eingabefeld tippt
+        const activeId = document.activeElement && document.activeElement.id;
+        const selStart = activeId && typeof document.activeElement.selectionStart === "number"
+          ? document.activeElement.selectionStart
+          : null;
+        const selEnd = activeId && typeof document.activeElement.selectionEnd === "number"
+          ? document.activeElement.selectionEnd
+          : null;
+
+        // Im Polling nicht neu bauen, wenn Lehrkraft gerade im Satzanfang-Feld tippt
+        if (!force && (activeId === "composer-prompt" || activeId === "student-word-input")) {
+          return;
+        }
+
+        state.lastRenderKey = nextKey;
+
+        const root = document.getElementById("app-root");
+        root.innerHTML = "";
+        if (state.view === "teacher") {
+          root.appendChild(renderTeacherView());
+        } else if (state.view === "student") {
+          root.appendChild(renderStudentView());
+        } else {
+          root.appendChild(renderLanding());
+        }
+
+        // Zufallsrad sofort nach DOM-Aufbau neu zeichnen
+        const round = state.snapshot && state.snapshot.current_round;
+        if (round && round.mode === "temp_high" && ["revealed", "finished"].includes(round.status)) {
+          const segs = getWheelSegments(round);
+          paintWheelCanvas(segs, state.wheelRotationRad);
+        }
+
+        if (activeId) {
+          const restored = document.getElementById(activeId);
+          if (restored) {
+            restored.focus();
+            if (selStart !== null && typeof restored.setSelectionRange === "function") {
+              try { restored.setSelectionRange(selStart, selEnd); } catch { /* ignorieren */ }
+            }
+          }
+        }
+      }
+
+      // =====================================================================
+      // Initialisierung & Reload-Wiederherstellung
+      // =====================================================================
+      function wireStaticControls() {
+        document.getElementById("btn-home").addEventListener("click", () => {
+          if (state.view === "landing") return;
+          render(true);
+        });
+        document.getElementById("nav-glossary").addEventListener("click", () => { state.modal = "glossary"; renderModal(); });
+        document.getElementById("footer-glossary").addEventListener("click", () => { state.modal = "glossary"; renderModal(); });
+        document.getElementById("nav-history").addEventListener("click", () => { state.modal = "history"; renderModal(); });
+        document.getElementById("footer-history").addEventListener("click", () => { state.modal = "history"; renderModal(); });
+        document.getElementById("nav-privacy").addEventListener("click", () => { state.modal = "privacy"; renderModal(); });
+        document.getElementById("btn-privacy-top").addEventListener("click", () => { state.modal = "privacy"; renderModal(); });
+        document.getElementById("footer-privacy").addEventListener("click", () => { state.modal = "privacy"; renderModal(); });
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && state.modal) closeModal();
+        });
+      }
+
+      function restoreSession() {
+        try {
+          const tRaw = sessionStorage.getItem(TEACHER_SESSION_KEY);
+          if (tRaw) {
+            const t = JSON.parse(tRaw);
+            if (t && t.roomCode && t.teacherPin) {
+              state.role = "teacher";
+              state.roomCode = t.roomCode;
+              state.teacherPin = t.teacherPin;
+              state.beamerMode = Boolean(t.beamerMode);
+              document.body.classList.toggle("beamer-mode", state.beamerMode);
+              state.view = "teacher";
+              state.composerOpen = false;
+              startPolling();
+              return;
+            }
+          }
+          const sRaw = sessionStorage.getItem(SESSION_KEY);
+          if (sRaw) {
+            const s = JSON.parse(sRaw);
+            if (s && s.roomCode && s.participantId) {
+              state.role = "student";
+              state.roomCode = s.roomCode;
+              state.participantId = s.participantId;
+              state.pseudonym = s.pseudonym || "";
+              state.avatar = s.avatar || AVATARS[0].id;
+              state.view = "student";
+              startPolling();
+            }
+          }
+        } catch {
+          // Bei beschädigtem sessionStorage einfach frisch starten
+        }
+      }
+
+      if (IS_DEMO_MODE) {
+        document.getElementById("demo-banner").classList.remove("hidden");
+      }
+
+      wireStaticControls();
+      restoreSession();
+      render(true);
+    })();
+  </script>
+</body>
+</html>
