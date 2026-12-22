@@ -473,6 +473,7 @@ DECLARE
   v_my_sub jsonb := NULL;
   v_my_vote text := NULL;
   v_moderation jsonb := '[]'::jsonb;
+  v_winning_voters jsonb := '[]'::jsonb;
   v_sub_count integer := 0;
   v_blocked_count integer := 0;
   v_vote_count integer := 0;
@@ -559,6 +560,20 @@ BEGIN
       FROM public.nexttoken_submissions s
       JOIN public.nexttoken_participants p ON p.id = s.participant_id
       WHERE s.round_id = v_round.id;
+
+      IF v_round.winning_normalized IS NOT NULL THEN
+        SELECT coalesce(jsonb_agg(
+          jsonb_build_object(
+            'participant_id', p.id,
+            'pseudonym', p.pseudonym,
+            'avatar', p.avatar
+          ) ORDER BY p.pseudonym ASC
+        ), '[]'::jsonb) INTO v_winning_voters
+        FROM public.nexttoken_votes v
+        JOIN public.nexttoken_participants p ON p.id = v.participant_id
+        WHERE v.round_id = v_round.id
+          AND v.normalized_word = v_round.winning_normalized;
+      END IF;
     END IF;
 
     v_round_json := jsonb_build_object(
@@ -586,7 +601,8 @@ BEGIN
       'options', v_options,
       'my_submission', v_my_sub,
       'my_vote', v_my_vote,
-      'moderation_list', CASE WHEN v_is_teacher THEN v_moderation ELSE '[]'::jsonb END
+      'moderation_list', CASE WHEN v_is_teacher THEN v_moderation ELSE '[]'::jsonb END,
+      'winning_voters', CASE WHEN v_is_teacher THEN v_winning_voters ELSE '[]'::jsonb END
     );
   END IF;
 
@@ -1232,7 +1248,47 @@ BEGIN
 END;
 $$;
 
--- 4.14 Raum & alle Schülerdaten unwiderruflich löschen (DSGVO / Unterrichtsende)
+-- 4.14 Einreichung endgültig löschen (Lehrkraft-Zwischenvorschau)
+CREATE OR REPLACE FUNCTION public.nexttoken_delete_submission(
+  p_code text,
+  p_pin text,
+  p_submission_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_room public.nexttoken_rooms;
+  v_sub public.nexttoken_submissions;
+BEGIN
+  v_room := public.nexttoken_require_teacher_room(p_code, p_pin);
+
+  SELECT * INTO v_sub
+  FROM public.nexttoken_submissions
+  WHERE id = p_submission_id AND room_id = v_room.id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Einreichung nicht gefunden.';
+  END IF;
+
+  DELETE FROM public.nexttoken_submissions WHERE id = v_sub.id;
+
+  -- Falls keine andere freigegebene Einreichung desselben Wortes mehr existiert, Stimmen dafür entfernen
+  IF NOT EXISTS (
+    SELECT 1 FROM public.nexttoken_submissions
+    WHERE round_id = v_sub.round_id AND blocked = false AND normalized_word = v_sub.normalized_word
+  ) THEN
+    DELETE FROM public.nexttoken_votes
+    WHERE round_id = v_sub.round_id AND normalized_word = v_sub.normalized_word;
+  END IF;
+
+  RETURN public.nexttoken_get_room_snapshot(v_room.code, NULL, p_pin);
+END;
+$$;
+
+-- 4.15 Raum & alle Schülerdaten unwiderruflich löschen (DSGVO / Unterrichtsende)
 CREATE OR REPLACE FUNCTION public.nexttoken_delete_room(
   p_code text,
   p_pin text
@@ -1264,6 +1320,7 @@ GRANT EXECUTE ON FUNCTION public.nexttoken_cast_vote(text, uuid, uuid, text) TO 
 GRANT EXECUTE ON FUNCTION public.nexttoken_update_room_settings(text, text, text, boolean, boolean) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.nexttoken_start_round(text, text, text, text, text, uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.nexttoken_moderate_submission(text, text, uuid, boolean, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nexttoken_delete_submission(text, text, uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.nexttoken_set_round_status(text, text, uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.nexttoken_set_wheel_scope(text, text, uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.nexttoken_finalize_round_and_score(text, text, uuid, boolean, text) TO anon, authenticated;

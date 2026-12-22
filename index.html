@@ -824,7 +824,7 @@
       line-height: 1.4;
     }
 
-    /* Presets */
+    /* Presets (selectable cards) */
     .preset-list {
       display: flex;
       flex-direction: column;
@@ -832,19 +832,134 @@
     }
 
     .preset-btn {
+      width: 100%;
       text-align: left;
-      padding: 0.6rem 0.8rem;
+      padding: 0.7rem 0.9rem;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       background: var(--surface-subtle);
-      font-size: 0.88rem;
+      font-size: 0.92rem;
       color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
       transition: border-color 140ms ease, background 140ms ease;
     }
 
     .preset-btn:hover {
       border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .preset-btn.selected {
+      border-color: var(--accent);
       background: var(--accent-soft);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+
+    .preset-status {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .preset-btn:not(.selected) .preset-status {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    /* Scoring Rules & Breakdown */
+    .rules-box {
+      margin-top: 0.25rem;
+      padding: 0.95rem 1.1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    .rules-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem 1rem;
+    }
+
+    .rules-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      font-size: 0.83rem;
+      line-height: 1.4;
+    }
+
+    .rules-item strong {
+      color: var(--ink);
+      font-size: 0.84rem;
+    }
+
+    .breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .breakdown-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .breakdown-row:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .breakdown-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.9rem;
+    }
+
+    .breakdown-names {
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .breakdown-total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border-strong);
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .input-notice {
+      font-size: 0.84rem;
+      color: var(--warn-ink);
+      min-height: 1.2em;
     }
 
     /* Moderation Queue */
@@ -898,6 +1013,80 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .mod-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .mod-tab-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .mod-tab-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .mod-tab-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mod-tab-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .mod-tab-row:last-child {
+      border-bottom: 0;
+    }
+
+    .mod-tab-row.is-blocked {
+      opacity: 0.65;
+    }
+
+    .mod-tab-word {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .mod-tab-row.is-blocked .mod-tab-word {
+      text-decoration: line-through;
+      color: var(--danger);
+    }
+
+    .mod-status-text {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ok);
+    }
+
+    .mod-status-text.is-blocked {
+      color: var(--danger);
+    }
+
+    a.btn {
+      text-decoration: none;
     }
 
     /* Voting Options (Student) */
@@ -1490,6 +1679,9 @@
       .concept-strip {
         grid-template-columns: 1fr;
       }
+      .rules-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (max-width: 640px) {
@@ -1572,6 +1764,7 @@
       const POLL_INTERVAL_MS = 1500;
       const SESSION_KEY = "nexttoken_student_session_v1";
       const TEACHER_SESSION_KEY = "nexttoken_teacher_session_v1";
+      const MOD_HANDOFF_KEY = "nexttoken_mod_handoff_v1";
       const DEMO_STORAGE_KEY = "nexttoken_demo_rooms_v1";
 
       const IS_DEMO_MODE = !SUPABASE_URL.trim() || !SUPABASE_ANON_KEY.trim();
@@ -1620,7 +1813,10 @@
           presets: [
             "Morgens im Bad putze ich mir die",
             "Wenn es regnet, spanne ich meinen",
-            "Zum Geburtstag bekam sie eine große"
+            "Nach der Schule gehe ich am liebsten",
+            "Wenn ich morgen frei habe, fahre ich in die",
+            "Zum Frühstück esse ich meistens",
+            "Auf meinem Schreibtisch liegt immer ein"
           ]
         },
         temp_high: {
@@ -1787,6 +1983,18 @@
           }
           if (p.includes("regnet") || p.includes("spanne")) {
             return ["Schirm", "Regenschirm", "Schirm", "Regenschirm", "regenschirm", "Schirm", "Bogen", "Mantel", "Plan", "Draht"];
+          }
+          if (p.includes("nach der schule")) {
+            return ["heim", "schlafen", "heim", "raus", "essen", "zocken", "Sport", "heim", "raus", "schlafen"];
+          }
+          if (p.includes("morgen frei")) {
+            return ["Stadt", "Berge", "Stadt", "See", "Kino", "Stadt", "Strand", "Park", "Stadt", "See"];
+          }
+          if (p.includes("frühstück")) {
+            return ["Brötchen", "Müsli", "Brötchen", "Toast", "Brot", "Müsli", "Brötchen", "Apfel", "Toast", "Croissant"];
+          }
+          if (p.includes("schreibtisch")) {
+            return ["Stift", "Handy", "Stift", "Laptop", "Buch", "Handy", "Block", "Stift", "Heft", "Becher"];
           }
           if (p.includes("geburtstag")) {
             return ["Torte", "Torte", "Torte", "Überraschung", "Party", "Torte", "Freude", "Kiste", "Pizza", "Pflanze"];
@@ -2014,7 +2222,16 @@
                 normalized_word: s.normalized_word,
                 blocked: s.blocked,
                 block_reason: s.block_reason
-              })) : []
+              })) : [],
+              winning_voters: (isTeacher && round.winning_normalized)
+                ? round.votes
+                    .filter((v) => v.normalized_word === round.winning_normalized)
+                    .map((v) => {
+                      const p = room.participants.find((x) => x.id === v.participant_id);
+                      return p ? { participant_id: p.id, pseudonym: p.pseudonym, avatar: p.avatar } : null;
+                    })
+                    .filter(Boolean)
+                : []
             };
           }
 
@@ -2306,6 +2523,20 @@
             putRoom(room);
             return buildSnapshot(room, null, pin);
           },
+          async deleteSubmission(code, pin, submissionId) {
+            const room = requireTeacher(code, pin);
+            const round = room.rounds.find((r) => r.id === room.current_round_id);
+            if (!round) throw new Error("Keine aktive Runde.");
+            const idx = round.submissions.findIndex((s) => s.id === submissionId);
+            if (idx === -1) throw new Error("Einreichung nicht gefunden.");
+            const [removed] = round.submissions.splice(idx, 1);
+            const stillExists = round.submissions.some((s) => !s.blocked && s.normalized_word === removed.normalized_word);
+            if (!stillExists) {
+              round.votes = round.votes.filter((v) => v.normalized_word !== removed.normalized_word);
+            }
+            putRoom(room);
+            return buildSnapshot(room, null, pin);
+          },
           async setRoundStatus(code, pin, roundId, status) {
             const room = requireTeacher(code, pin);
             const round = room.rounds.find((r) => r.id === roundId);
@@ -2505,6 +2736,11 @@
             p_blocked: blocked,
             p_reason: reason || null
           }),
+          deleteSubmission: (code, pin, submissionId) => rpc("nexttoken_delete_submission", {
+            p_code: code,
+            p_pin: pin,
+            p_submission_id: submissionId
+          }),
           setRoundStatus: (code, pin, roundId, status) => rpc("nexttoken_set_round_status", {
             p_code: code,
             p_pin: pin,
@@ -2592,6 +2828,12 @@
         wheelAnimatedSpinId: null,
         wheelRotationRad: 0,
         wheelSpinning: false,
+
+        // Dedicated moderation preview tab
+        modFilter: "all", // "all" | "active" | "blocked"
+        modSearch: "",
+        modConfirmDeleteId: null,
+        isModerationTab: false,
 
         // Render Signature (verhindert unnötiges DOM-Neubauen & Fokusverlust beim 1,5s-Polling)
         lastRenderKey: ""
@@ -2689,12 +2931,16 @@
           const r = snap.current_round;
           if (r && r.wheel_result && r.wheel_spin_id && r.wheel_spin_id !== state.wheelAnimatedSpinId) {
             const wasFirstLoad = state.wheelAnimatedSpinId === null && state.lastRenderKey === "";
+            const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             state.wheelAnimatedSpinId = r.wheel_spin_id;
-            render(true);
-            if (wasFirstLoad) {
-              // Nach Reload direkt im Endzustand zeichnen
+            if (wasFirstLoad || reduced) {
+              state.wheelSpinning = false;
+              render(true);
               drawWheelToFinal(r.wheel_result);
             } else {
+              // Wort erst anzeigen, wenn sich das Glücksrad zu Ende gedreht hat!
+              state.wheelSpinning = true;
+              render(true);
               animateWheelSpin(r.wheel_result);
             }
             return;
@@ -2974,11 +3220,48 @@
             blocked ? "Bitte gib ein anderes passendes Wort ein." : null
           );
           state.snapshot = snap;
+          state.modConfirmDeleteId = null;
           render(true);
           toast(blocked ? "Wort ausgeblendet." : "Wort wieder freigegeben.", "ok");
         } catch (err) {
           toast(err.message || "Moderation fehlgeschlagen.", "error");
         }
+      }
+
+      async function handleDeleteSubmission(subId) {
+        try {
+          const snap = await Api.deleteSubmission(state.roomCode, state.teacherPin, subId);
+          state.snapshot = snap;
+          state.modConfirmDeleteId = null;
+          render(true);
+          toast("Wort wurde endgültig gelöscht.", "ok");
+        } catch (err) {
+          const msg = err.message || "Löschen fehlgeschlagen.";
+          toast(
+            msg.includes("nexttoken_delete_submission") || msg.includes("Could not find the function")
+              ? "Lösch-Funktion noch nicht in Supabase angelegt – bitte supabase_setup.sql einmal erneut ausführen."
+              : msg,
+            "error"
+          );
+        }
+      }
+
+      function writeModHandoff() {
+        if (!state.roomCode || !state.teacherPin) return;
+        try {
+          localStorage.setItem(MOD_HANDOFF_KEY, JSON.stringify({
+            roomCode: state.roomCode,
+            teacherPin: state.teacherPin,
+            expiresAt: Date.now() + 20000
+          }));
+        } catch { /* ignorieren */ }
+      }
+
+      function buildModerationUrl(roomCode) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("view", "moderation");
+        if (roomCode) url.searchParams.set("room", roomCode);
+        return url.toString();
       }
 
       async function handleStartVoting(roundId) {
@@ -3021,9 +3304,17 @@
           state.snapshot = snap;
           const nr = snap.current_round;
           if (nr && nr.wheel_result && nr.wheel_spin_id) {
+            const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             state.wheelAnimatedSpinId = nr.wheel_spin_id;
-            render(true);
-            animateWheelSpin(nr.wheel_result);
+            if (reduced) {
+              state.wheelSpinning = false;
+              render(true);
+              drawWheelToFinal(nr.wheel_result);
+            } else {
+              state.wheelSpinning = true;
+              render(true);
+              animateWheelSpin(nr.wheel_result);
+            }
           } else {
             render(true);
           }
@@ -3173,6 +3464,119 @@
       // =====================================================================
       // Render-Bausteine
       // =====================================================================
+      function shouldHideWinner(round) {
+        return Boolean(round && round.mode === "temp_high" && state.wheelSpinning);
+      }
+
+      function getModePoints(mode, hallucinationPoints) {
+        if (mode === "temp0") {
+          return { submit: 2, vote: 1, active: true, label: "+2 eingereicht · +1 gestimmt" };
+        }
+        if (mode === "temp_high") {
+          return { submit: 3, vote: 1, active: true, label: "+3 eingereicht · +1 gestimmt" };
+        }
+        if (mode === "hallucination") {
+          if (hallucinationPoints === false) {
+            return { submit: 0, vote: 0, active: false, label: "Punkte deaktiviert (0 / 0)" };
+          }
+          return { submit: 2, vote: 1, active: true, label: "+2 eingereicht · +1 gestimmt" };
+        }
+        return { submit: 0, vote: 0, active: false, label: "0 Punkte" };
+      }
+
+      function renderScoringRulesBox() {
+        return el("div", { class: "rules-box", role: "region", "aria-label": "Punkteregel" },
+          el("div", { class: "rules-title", text: "Punktevergabe (Spielregel pro Runde)" }),
+          el("div", { class: "rules-grid" },
+            el("div", { class: "rules-item" },
+              el("strong", { text: "Temp = 0" }),
+              el("span", { text: "+2 P. eingereichtes Wort gewinnt" }),
+              el("span", { text: "+1 P. für Gewinner-Wort gestimmt" })
+            ),
+            el("div", { class: "rules-item" },
+              el("strong", { text: "Hohe Temp" }),
+              el("span", { text: "+3 P. vom Zufallsrad gewählt" }),
+              el("span", { text: "+1 P. für gezogenes Wort gestimmt" })
+            ),
+            el("div", { class: "rules-item" },
+              el("strong", { text: "Halluzination" }),
+              el("span", { text: "+2 P. eingereicht · +1 P. gestimmt" }),
+              el("span", { text: "(in Raum-Einstellungen abschaltbar)" })
+            )
+          ),
+          el("div", {
+            class: "field-hint",
+            text: "Beim Voting darf niemand das eigene Wort wählen. Ausnahme: Reichen alle exakt dasselbe einzige Wort ein, darf man dafür stimmen und erhält beide Boni."
+          })
+        );
+      }
+
+      function renderPointsBreakdown(round, room) {
+        if (!round || !round.winning_word || !round.winning_normalized) return null;
+        const pts = getModePoints(round.mode, room.hallucination_points);
+        const modList = Array.isArray(round.moderation_list) ? round.moderation_list : [];
+        const submitWinners = modList.filter((s) => !s.blocked && s.normalized_word === round.winning_normalized);
+        const voterWinners = Array.isArray(round.winning_voters) ? round.winning_voters : [];
+        const winOpt = (round.options || []).find((o) => o.normalized_word === round.winning_normalized);
+        const submitCount = submitWinners.length > 0 ? submitWinners.length : (winOpt ? Number(winOpt.submissions_count) || 0 : 0);
+        const voteCount = voterWinners.length > 0 ? voterWinners.length : (winOpt ? Number(winOpt.votes_count) || 0 : 0);
+        const submitSum = submitCount * pts.submit;
+        const voteSum = voteCount * pts.vote;
+        const totalSum = submitSum + voteSum;
+
+        if (!pts.active) {
+          return el("section", { class: "panel stack-sm", "aria-label": "Punktevergabe dieser Runde" },
+            el("div", { class: "panel-header" },
+              el("h3", { class: "panel-title", text: "Punktevergabe dieser Runde" }),
+              el("span", { class: "meta-line", text: "Halluzinations-Punkte deaktiviert" })
+            ),
+            el("p", { class: "field-hint", text: "In dieser Runde wurden keine Punkte vergeben (in den Raum-Einstellungen abgeschaltet)." })
+          );
+        }
+
+        const submitNames = submitWinners.length > 0
+          ? submitWinners.map((p) => p.pseudonym).join(", ")
+          : (submitCount > 0 ? `${submitCount} Teilnehmende` : "Niemand");
+
+        const voteNames = voterWinners.length > 0
+          ? voterWinners.map((p) => p.pseudonym).join(", ")
+          : (voteCount > 0 ? `${voteCount} Teilnehmende (ohne Namensliste – bitte ggf. supabase_setup.sql aktualisieren)` : "Niemand");
+
+        const bothWinners = (submitWinners.length > 0 && voterWinners.length > 0)
+          ? submitWinners.filter((s) => voterWinners.some((v) => v.participant_id === s.participant_id))
+          : [];
+
+        return el("section", { class: "panel stack-sm", "aria-label": "Punktevergabe dieser Runde" },
+          el("div", { class: "panel-header" },
+            el("h3", { class: "panel-title", text: "Punktevergabe dieser Runde (aufgeschlüsselt)" }),
+            el("span", { class: "meta-line", text: `Regel: ${pts.label}` })
+          ),
+          el("div", { class: "breakdown-list" },
+            el("div", { class: "breakdown-row" },
+              el("div", { class: "breakdown-head tabular" },
+                el("strong", { text: `Eingereichtes Sieger-Wort „${round.winning_word}“ (+${pts.submit} P.)` }),
+                el("span", { text: `${submitCount} × +${pts.submit} P. = +${submitSum} P.` })
+              ),
+              el("div", { class: "breakdown-names", text: submitNames })
+            ),
+            el("div", { class: "breakdown-row" },
+              el("div", { class: "breakdown-head tabular" },
+                el("strong", { text: `Für „${round.winning_word}“ gestimmt (+${pts.vote} P.)` }),
+                el("span", { text: `${voteCount} × +${pts.vote} P. = +${voteSum} P.` })
+              ),
+              el("div", { class: "breakdown-names", text: voteNames })
+            ),
+            bothWinners.length > 0 ? el("div", { class: "field-hint" },
+              `Hinweis (1-Wort-Ausnahme): ${bothWinners.map((p) => p.pseudonym).join(", ")} erhielt(en) beide Boni (+${pts.submit + pts.vote} P.).`
+            ) : null,
+            el("div", { class: "breakdown-total tabular" },
+              el("span", { text: "Gesamt in dieser Runde vergeben" }),
+              el("span", { text: `+${totalSum} Punkte` })
+            )
+          )
+        );
+      }
+
       function renderSentenceBox(roundOrPreview, opts) {
         const options = opts || {};
         const mode = roundOrPreview.mode || "temp0";
@@ -3185,7 +3589,10 @@
           text: roundOrPreview.prompt_prefix || ""
         }));
 
-        const tokens = Array.isArray(roundOrPreview.chosen_tokens) ? roundOrPreview.chosen_tokens : [];
+        const rawTokens = Array.isArray(roundOrPreview.chosen_tokens) ? roundOrPreview.chosen_tokens : [];
+        const tokens = options.hideLastToken && rawTokens.length > 0
+          ? rawTokens.slice(0, -1)
+          : rawTokens;
         for (const tok of tokens) {
           sentenceContent.appendChild(document.createTextNode(" "));
           const tokMode = (options.isStudent && tok.mode === "hallucination" && !roundOrPreview.hallucination_revealed)
@@ -3221,7 +3628,7 @@
         );
       }
 
-      function renderDistribution(round, room) {
+      function renderDistribution(round, room, hideWinner) {
         const opts = Array.isArray(round.options) ? round.options : [];
         if (opts.length === 0) {
           return el("p", { class: "field-hint", text: "Keine freigegebenen Wörter vorhanden." });
@@ -3230,14 +3637,15 @@
         const basisLabel = room.scoring_basis === "votes_only"
           ? "Basis: nur Voting-Stimmen"
           : "Basis: Einreichungen + Voting-Stimmen (empfohlen)";
+        const effectiveWinningNorm = hideWinner ? null : round.winning_normalized;
 
         const list = el("div", { class: "dist-list" });
         opts.forEach((o, idx) => {
-          const isWinner = round.winning_normalized && round.winning_normalized === o.normalized_word;
+          const isWinner = Boolean(effectiveWinningNorm && effectiveWinningNorm === o.normalized_word);
           const barWidth = Math.max(2, ((Number(o.percent) || 0) / maxPct) * 100);
           const fillClass = isWinner
             ? `dist-fill is-winner ${round.mode}`
-            : (idx === 0 && !round.winning_normalized ? "dist-fill is-top" : "dist-fill");
+            : (idx === 0 && !effectiveWinningNorm ? "dist-fill is-top" : "dist-fill");
 
           list.appendChild(el("div", { class: "dist-row" },
             el("div", { class: "dist-top" },
@@ -3325,7 +3733,7 @@
         );
       }
 
-      function renderLeaderboardPanel(leaderboard, room, isTeacher) {
+      function renderLeaderboardPanel(leaderboard, room, isTeacher, hideDelta) {
         if (!leaderboard) return null;
         const rows = leaderboard.slice(0, 15);
         const list = el("div", { class: "leader-list" });
@@ -3334,6 +3742,7 @@
           list.appendChild(el("p", { class: "field-hint", text: "Noch keine Teilnehmenden im Raum." }));
         } else {
           rows.forEach((p, idx) => {
+            const shownScore = (hideDelta && p.last_delta > 0) ? Math.max(0, p.score - p.last_delta) : p.score;
             list.appendChild(el("div", { class: "leader-row" },
               el("div", { class: "leader-left" },
                 el("span", { class: "leader-rank tabular", text: `${idx + 1}.` }),
@@ -3341,8 +3750,8 @@
                 el("span", { class: "leader-name", text: p.pseudonym })
               ),
               el("div", { class: "leader-score tabular" },
-                p.last_delta > 0 ? el("span", { class: "leader-delta", text: `+${p.last_delta}` }) : null,
-                el("span", { class: "leader-points", text: `${p.score} P.` })
+                (!hideDelta && p.last_delta > 0) ? el("span", { class: "leader-delta", text: `+${p.last_delta}` }) : null,
+                el("span", { class: "leader-points", text: `${shownScore} P.` })
               )
             ));
           });
@@ -3530,6 +3939,7 @@
                 el("p", { text: "Sprachlich überzeugend klingt oft genauso wie wahr." })
               )
             ),
+            renderScoringRulesBox(),
             el("div", { class: "privacy-summary" },
               el("div", {},
                 el("strong", { text: "Datensparsam & transparent: " }),
@@ -3620,23 +4030,32 @@
               round_number: 0
             };
 
+        const normalizedCurrentPrompt = String(state.composerPrompt || "").trim().replace(/\s*(\.\.\.|…|_+)\s*$/, "").toLowerCase();
         const presetSection = !isChain ? el("div", { class: "field" },
-          el("label", { text: `Satz-Vorlagen für „${modeObj.shortLabel}“` }),
-          el("div", { class: "preset-list" },
-            modeObj.presets.map((p) => el("button", {
-              type: "button",
-              class: "preset-btn",
-              text: `${p} ...`,
-              onClick: () => {
-                state.composerPrompt = p;
-                render(true);
-              }
-            }))
+          el("label", { text: `Nächsten Satz per Klick auswählen (${modeObj.shortLabel})` }),
+          el("div", { class: "preset-list", role: "radiogroup", "aria-label": "Satz-Vorlagen auswählen" },
+            modeObj.presets.map((p) => {
+              const isSelected = normalizedCurrentPrompt === p.toLowerCase();
+              return el("button", {
+                type: "button",
+                class: `preset-btn${isSelected ? " selected" : ""}`,
+                role: "radio",
+                "aria-checked": isSelected,
+                "aria-pressed": isSelected,
+                onClick: () => {
+                  state.composerPrompt = p;
+                  render(true);
+                }
+              },
+                el("span", { text: `${p} …` }),
+                el("span", { class: "preset-status", text: isSelected ? "Ausgewählt" : "Wählen" })
+              );
+            })
           )
         ) : null;
 
         const promptField = !isChain ? el("div", { class: "field" },
-          el("label", { for: "composer-prompt", text: "Eigener Satzanfang" }),
+          el("label", { for: "composer-prompt", text: "Eigener Satzanfang (oder oben anklicken)" }),
           el("input", {
             id: "composer-prompt",
             class: "input",
@@ -3645,10 +4064,20 @@
             value: state.composerPrompt,
             onInput: (e) => {
               state.composerPrompt = e.target.value;
+              const cleaned = String(e.target.value || "").trim().replace(/\s*(\.\.\.|…|_+)\s*$/, "");
               const live = document.getElementById("composer-preview-prefix");
               if (live) {
-                live.textContent = String(e.target.value || "").trim().replace(/\s*(\.\.\.|…|_+)\s*$/, "") || "Dein Satzanfang";
+                live.textContent = cleaned || "Dein Satzanfang";
               }
+              const norm = cleaned.toLowerCase();
+              document.querySelectorAll(".preset-btn").forEach((btn, idx) => {
+                const match = modeObj.presets[idx] && modeObj.presets[idx].toLowerCase() === norm;
+                btn.classList.toggle("selected", Boolean(match));
+                btn.setAttribute("aria-checked", String(Boolean(match)));
+                btn.setAttribute("aria-pressed", String(Boolean(match)));
+                const st = btn.querySelector(".preset-status");
+                if (st) st.textContent = match ? "Ausgewählt" : "Wählen";
+              });
             }
           })
         ) : null;
@@ -3745,6 +4174,7 @@
           wrap.appendChild(el("p", { class: "field-hint", text: "Warte auf eingehende Wörter der Klasse …" }));
         } else {
           list.forEach((sub) => {
+            const confirming = state.modConfirmDeleteId === sub.id;
             wrap.appendChild(el("div", { class: `mod-row${sub.blocked ? " is-blocked" : ""}` },
               el("div", { class: "mod-info" },
                 createSvgAvatar(sub.avatar),
@@ -3753,12 +4183,36 @@
                   el("div", { class: "mod-author", text: sub.pseudonym })
                 )
               ),
-              el("button", {
-                type: "button",
-                class: `btn btn-sm${sub.blocked ? "" : " btn-danger"}`,
-                text: sub.blocked ? "Freigeben" : "Ausblenden",
-                onClick: () => handleModerate(sub.id, !sub.blocked)
-              })
+              el("div", { class: "mod-actions" },
+                confirming ? [
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-sm btn-danger-solid",
+                    text: "Wirklich löschen",
+                    onClick: () => handleDeleteSubmission(sub.id)
+                  }),
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-sm",
+                    text: "Abbruch",
+                    onClick: () => { state.modConfirmDeleteId = null; render(true); }
+                  })
+                ] : [
+                  el("button", {
+                    type: "button",
+                    class: `btn btn-sm${sub.blocked ? "" : " btn-danger"}`,
+                    text: sub.blocked ? "Freigeben" : "Ausblenden",
+                    onClick: () => handleModerate(sub.id, !sub.blocked)
+                  }),
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-sm btn-ghost",
+                    text: "Löschen",
+                    title: "Wort endgültig löschen",
+                    onClick: () => { state.modConfirmDeleteId = sub.id; render(true); }
+                  })
+                ]
+              )
             ));
           });
         }
@@ -3772,7 +4226,245 @@
             style: "margin-bottom:0.65rem;",
             text: "Diese Liste wird im Beamer-Modus und für Schülerinnen & Schüler ausgeblendet."
           }),
+          el("div", { style: "margin-bottom:0.65rem;" },
+            el("a", {
+              href: buildModerationUrl(state.roomCode),
+              target: "_blank",
+              rel: "noopener noreferrer",
+              class: "btn btn-sm",
+              style: "width:100%;",
+              text: "Zwischenvorschau in eigenem Tab öffnen ↗",
+              onClick: () => writeModHandoff()
+            })
+          ),
           wrap
+        );
+      }
+
+      function renderModerationTabView() {
+        // Falls im neuen Tab noch keine Lehrkraft-Sitzung vorliegt (z. B. zweites Gerät)
+        if (!state.teacherPin || !state.roomCode || !state.snapshot) {
+          return el("div", { class: "mod-tab-wrap" },
+            el("section", { class: "panel stack-sm", style: "max-width:480px;margin:1rem auto;width:100%;" },
+              el("div", { class: "callout callout-info", text: "Private Zwischenvorschau für die Lehrkraft – bitte nicht auf dem Beamer öffnen." }),
+              el("h1", { class: "panel-title", text: "Zwischenvorschau öffnen" }),
+              el("form", {
+                class: "stack-sm",
+                onSubmit: async (e) => {
+                  e.preventDefault();
+                  state.teacherFormError = "";
+                  const code = state.teacherFormCode.trim().toUpperCase();
+                  const pin = state.teacherFormPin.trim();
+                  try {
+                    const ok = await Api.verifyPin(code, pin);
+                    if (!ok) {
+                      state.teacherFormError = "Raumcode oder Lehrkraft-PIN ist nicht korrekt.";
+                      render(true);
+                      return;
+                    }
+                    state.role = "teacher";
+                    state.roomCode = code;
+                    state.teacherPin = pin;
+                    state.view = "moderation";
+                    saveTeacherSession();
+                    startPolling();
+                    render(true);
+                  } catch (err) {
+                    state.teacherFormError = err.message || "Anmeldung fehlgeschlagen.";
+                    render(true);
+                  }
+                }
+              },
+                el("div", { class: "field" },
+                  el("label", { for: "mod-login-code", text: "Raumcode" }),
+                  el("input", {
+                    id: "mod-login-code",
+                    class: "input input-code",
+                    type: "text",
+                    maxlength: "16",
+                    value: state.teacherFormCode,
+                    onInput: (e) => { state.teacherFormCode = e.target.value; }
+                  })
+                ),
+                el("div", { class: "field" },
+                  el("label", { for: "mod-login-pin", text: "Lehrkraft-PIN" }),
+                  el("input", {
+                    id: "mod-login-pin",
+                    class: "input mono",
+                    type: "password",
+                    value: state.teacherFormPin,
+                    onInput: (e) => { state.teacherFormPin = e.target.value; }
+                  })
+                ),
+                state.teacherFormError ? el("div", { class: "callout callout-danger", role: "alert", text: state.teacherFormError }) : null,
+                el("button", { type: "submit", class: "btn btn-primary", text: "Zwischenvorschau laden" })
+              )
+            )
+          );
+        }
+
+        const snap = state.snapshot;
+        const room = snap.room;
+        const round = snap.current_round;
+        const allSubs = round && Array.isArray(round.moderation_list) ? round.moderation_list : [];
+        const query = String(state.modSearch || "").trim().toLowerCase();
+        const filteredSubs = allSubs.filter((s) => {
+          if (state.modFilter === "active" && s.blocked) return false;
+          if (state.modFilter === "blocked" && !s.blocked) return false;
+          if (query && !s.word.toLowerCase().includes(query) && !s.pseudonym.toLowerCase().includes(query)) return false;
+          return true;
+        });
+
+        const phaseLabel = !round
+          ? "Noch keine Runde aktiv"
+          : round.status === "collecting"
+            ? "Wort-Abgabe läuft"
+            : round.status === "voting"
+              ? "Voting läuft"
+              : round.status === "revealed"
+                ? "Auswertung sichtbar"
+                : "Runde beendet";
+
+        const listEl = el("div", { class: "mod-tab-list" });
+        if (!round) {
+          listEl.appendChild(el("p", {
+            class: "field-hint",
+            style: "padding:1rem 0;",
+            text: "Warte auf die nächste Runde – sobald Schülerinnen und Schüler Wörter einreichen, erscheinen sie hier live."
+          }));
+        } else if (filteredSubs.length === 0) {
+          listEl.appendChild(el("p", {
+            class: "field-hint",
+            style: "padding:1rem 0;",
+            text: allSubs.length === 0
+              ? "Noch keine Wörter eingereicht. Diese Ansicht aktualisiert sich automatisch."
+              : "Keine Einreichungen passen zum aktuellen Filter."
+          }));
+        } else {
+          filteredSubs.forEach((sub) => {
+            const confirming = state.modConfirmDeleteId === sub.id;
+            listEl.appendChild(el("div", { class: `mod-tab-row${sub.blocked ? " is-blocked" : ""}` },
+              el("div", { class: "mod-info" },
+                createSvgAvatar(sub.avatar, "avatar-lg"),
+                el("div", { style: "min-width:0;" },
+                  el("div", { class: "mod-tab-word", text: sub.word }),
+                  el("div", { class: "meta-line" },
+                    el("span", { text: sub.pseudonym }),
+                    "·",
+                    el("span", {
+                      class: `mod-status-text${sub.blocked ? " is-blocked" : ""}`,
+                      text: sub.blocked ? "Ausgeblendet" : "Freigegeben"
+                    })
+                  )
+                )
+              ),
+              el("div", { class: "mod-actions" },
+                confirming ? [
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-sm btn-danger-solid",
+                    text: "Endgültig löschen",
+                    onClick: () => handleDeleteSubmission(sub.id)
+                  }),
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-sm",
+                    text: "Abbrechen",
+                    onClick: () => { state.modConfirmDeleteId = null; render(true); }
+                  })
+                ] : [
+                  el("button", {
+                    type: "button",
+                    class: `btn btn-sm${sub.blocked ? "" : " btn-danger"}`,
+                    text: sub.blocked ? "Freigeben" : "Ausblenden",
+                    onClick: () => handleModerate(sub.id, !sub.blocked)
+                  }),
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-sm btn-ghost",
+                    text: "Löschen",
+                    onClick: () => { state.modConfirmDeleteId = sub.id; render(true); }
+                  })
+                ]
+              )
+            ));
+          });
+        }
+
+        return el("div", { class: "mod-tab-wrap" },
+          el("div", { class: "callout callout-warn", role: "note" },
+            el("strong", { text: "Private Zwischenvorschau (nur Lehrkraft): " }),
+            "Diesen Tab nicht auf dem Beamer anzeigen. Änderungen (Ausblenden oder Löschen) werden sofort für den Haupt-Tab und alle Schülergeräte übernommen."
+          ),
+          el("div", { class: "workspace-toolbar" },
+            el("div", { class: "room-identity" },
+              el("span", { class: "meta-line", text: "Raumcode" }),
+              el("span", { class: "room-code-display", text: room.code }),
+              el("span", { class: "meta-line tabular", text: `· ${phaseLabel} · ${snap.participant_count || 0} Teilnehmende` })
+            ),
+            el("div", { class: "toolbar-controls" },
+              el("button", {
+                type: "button",
+                class: "btn btn-sm",
+                text: "Aktualisieren",
+                onClick: () => fetchSnapshot(true)
+              }),
+              el("button", {
+                type: "button",
+                class: "btn btn-sm",
+                text: "Abmelden",
+                onClick: handleLeaveSession
+              })
+            )
+          ),
+          round ? renderSentenceBox(round, { showBlank: !round.winning_word }) : null,
+          el("section", { class: "panel stack-sm" },
+            el("div", { class: "panel-header" },
+              el("h1", { class: "panel-title", text: "Eingereichte Wörter live prüfen & verwalten" }),
+              el("span", {
+                class: "meta-line tabular",
+                text: round ? `${allSubs.length} gesamt · ${round.submission_count} frei · ${round.blocked_count} ausgeblendet` : "0 Wörter"
+              })
+            ),
+            el("div", { class: "mod-tab-toolbar" },
+              el("div", { class: "segmented", role: "group", "aria-label": "Filter" },
+                el("button", {
+                  type: "button",
+                  class: `seg-btn${state.modFilter === "all" ? " active" : ""}`,
+                  "aria-pressed": state.modFilter === "all",
+                  text: "Alle",
+                  onClick: () => { state.modFilter = "all"; render(true); }
+                }),
+                el("button", {
+                  type: "button",
+                  class: `seg-btn${state.modFilter === "active" ? " active" : ""}`,
+                  "aria-pressed": state.modFilter === "active",
+                  text: "Freigegeben",
+                  onClick: () => { state.modFilter = "active"; render(true); }
+                }),
+                el("button", {
+                  type: "button",
+                  class: `seg-btn${state.modFilter === "blocked" ? " active" : ""}`,
+                  "aria-pressed": state.modFilter === "blocked",
+                  text: "Ausgeblendet",
+                  onClick: () => { state.modFilter = "blocked"; render(true); }
+                })
+              ),
+              el("input", {
+                id: "mod-search-input",
+                class: "input",
+                style: "max-width:280px;min-height:40px;",
+                type: "search",
+                placeholder: "Wort oder Pseudonym suchen …",
+                value: state.modSearch,
+                onInput: (e) => {
+                  state.modSearch = e.target.value;
+                  render(true);
+                }
+              })
+            ),
+            listEl
+          )
         );
       }
 
@@ -3790,6 +4482,15 @@
             el("span", { class: "meta-line tabular", text: `· ${totalParticipants} Teilnehmende` })
           ),
           el("div", { class: "toolbar-controls" },
+            el("a", {
+              href: buildModerationUrl(room.code),
+              target: "_blank",
+              rel: "noopener noreferrer",
+              class: "btn btn-sm",
+              text: "Zwischenvorschau ↗",
+              title: "Private Wort-Vorschau & Lösch-Ansicht in eigenem Tab öffnen",
+              onClick: () => writeModHandoff()
+            }),
             el("button", {
               type: "button",
               class: `btn btn-sm${state.beamerMode ? " btn-active-toggle" : ""}`,
@@ -3817,6 +4518,7 @@
         );
 
         let leftCol;
+        let hideWinner = false;
         if (!round || state.composerOpen) {
           leftCol = renderTeacherComposer(round);
         } else {
@@ -3825,14 +4527,18 @@
           const isRevealed = round.status === "revealed";
           const isFinished = round.status === "finished";
           const showWheel = round.mode === "temp_high" && (isRevealed || isFinished);
+          hideWinner = shouldHideWinner(round);
+          const showResolvedWinner = Boolean(round.winning_word && !hideWinner);
 
           const phaseHeading = isCollecting
             ? "Schritt 1: Wort-Abgabe läuft"
             : isVoting
               ? "Schritt 2: Voting läuft (nur fremde Wörter)"
-              : isRevealed && round.mode === "temp_high" && !round.winning_word
-                ? "Schritt 3: Bereit für das Zufallsrad"
-                : "Schritt 3: Auswertung";
+              : hideWinner
+                ? "Schritt 3: Das Zufallsrad dreht sich …"
+                : isRevealed && round.mode === "temp_high" && !round.winning_word
+                  ? "Schritt 3: Bereit für das Zufallsrad"
+                  : "Schritt 3: Auswertung";
 
           const progressCurrent = isCollecting ? round.submission_count : round.vote_count;
           const progressPct = totalParticipants > 0 ? Math.min(100, (progressCurrent / totalParticipants) * 100) : 0;
@@ -3860,7 +4566,7 @@
               onClick: () => handleCloseVotingAndEvaluate(round)
             }));
           } else if (isRevealed || isFinished) {
-            if (round.mode === "hallucination" && round.winning_word) {
+            if (round.mode === "hallucination" && showResolvedWinner) {
               actionButtons.appendChild(el("button", {
                 type: "button",
                 class: round.hallucination_revealed ? "btn btn-active-toggle" : "btn btn-primary",
@@ -3868,7 +4574,7 @@
                 onClick: () => handleToggleHallucinationReveal(round)
               }));
             }
-            if (round.winning_word) {
+            if (showResolvedWinner) {
               actionButtons.appendChild(el("button", {
                 type: "button",
                 class: "btn btn-primary",
@@ -3889,15 +4595,17 @@
             }
           }
 
+          const roundPts = getModePoints(round.mode, room.hallucination_points);
+
           leftCol = el("div", { class: "stack" },
-            renderSentenceBox(round, { showBlank: !round.winning_word }),
-            (round.mode === "hallucination" && round.hallucination_revealed) ? renderHallucinationBanner(round) : null,
-            round.winning_word ? el("div", { class: "winner-callout" },
+            renderSentenceBox(round, { showBlank: !showResolvedWinner, hideLastToken: hideWinner }),
+            (round.mode === "hallucination" && round.hallucination_revealed && showResolvedWinner) ? renderHallucinationBanner(round) : null,
+            showResolvedWinner ? el("div", { class: "winner-callout" },
               el("div", {},
                 el("div", { class: "meta-line", text: round.mode === "temp_high" ? "Vom Zufallsrad gewählt" : "Gewähltes nächstes Wort" }),
                 el("div", { class: "winner-word-big", text: round.winning_word })
               ),
-              el("div", { class: "meta-line", text: (MODES[round.mode] || MODES.temp0).pointsText })
+              el("div", { class: "meta-line", text: roundPts.label })
             ) : null,
             el("section", { class: "panel stack-sm" },
               el("div", { class: "panel-header" },
@@ -3924,9 +4632,10 @@
                 " abstimmen – ihr eigenes Wort ist automatisch gesperrt."
               ) : null,
               showWheel ? renderWheelSection(round, true) : null,
-              (isRevealed || isFinished) ? renderDistribution(round, room) : null,
+              (isRevealed || isFinished) ? renderDistribution(round, room, hideWinner) : null,
               actionButtons
-            )
+            ),
+            showResolvedWinner ? renderPointsBreakdown(round, room) : null
           );
         }
 
@@ -3980,7 +4689,7 @@
         const rightCol = el("aside", { class: "stack" },
           (round && (round.status === "collecting" || round.status === "voting")) ? renderModerationPanel(round) : null,
           room.show_leaderboard || !state.beamerMode
-            ? renderLeaderboardPanel(snap.leaderboard, room, true)
+            ? renderLeaderboardPanel(snap.leaderboard, room, true, hideWinner)
             : null,
           settingsPanel
         );
@@ -4003,13 +4712,18 @@
         const room = snap.room;
         const round = snap.current_round;
         const me = snap.me || { pseudonym: state.pseudonym, avatar: state.avatar, score: 0, last_delta: 0 };
+        const hideWinner = shouldHideWinner(round);
+        const shownMyScore = (hideWinner && me.last_delta > 0) ? Math.max(0, me.score - me.last_delta) : me.score;
 
         const identityBar = el("div", { class: "student-identity-bar" },
           el("div", { class: "student-id-left" },
             createSvgAvatar(me.avatar, "avatar-lg"),
             el("div", {},
               el("div", { class: "student-name", text: me.pseudonym }),
-              el("div", { class: "meta-line tabular", text: `Raum ${room.code} · ${me.score} Punkte${me.last_delta > 0 ? ` (+${me.last_delta})` : ""}` })
+              el("div", {
+                class: "meta-line tabular",
+                text: `Raum ${room.code} · ${shownMyScore} Punkte${(!hideWinner && me.last_delta > 0) ? ` (+${me.last_delta})` : ""}`
+              })
             )
           ),
           el("button", {
@@ -4019,6 +4733,11 @@
             onClick: handleLeaveSession
           })
         );
+
+        const showWordNotice = (msg) => {
+          const n = document.getElementById("student-word-notice");
+          if (n) n.textContent = msg;
+        };
 
         let bodyContent;
         if (!round) {
@@ -4045,7 +4764,7 @@
               ) : null,
               el("form", { class: "stack-sm", onSubmit: handleStudentSubmitWord },
                 el("div", { class: "field" },
-                  el("label", { for: "student-word-input", text: "Genau EIN nächstes Wort (ohne Leerzeichen, max. 30 Zeichen)" }),
+                  el("label", { for: "student-word-input", text: "Genau EIN nächstes Wort (Leerzeichen sind gesperrt, max. 30 Zeichen)" }),
                   el("input", {
                     id: "student-word-input",
                     class: "input word-input-lg",
@@ -4053,15 +4772,45 @@
                     maxlength: "30",
                     autocomplete: "off",
                     autocapitalize: "sentences",
+                    spellcheck: "false",
                     placeholder: mySub && !mySub.blocked ? `Bisher: ${mySub.word}` : "Dein Wort …",
                     value: state.studentWordInput,
+                    onKeyDown: (e) => {
+                      if (e.key === " " || e.code === "Space" || e.key === "Spacebar") {
+                        e.preventDefault();
+                        showWordNotice("Nur ein Wort erlaubt – Leerzeichen sind gesperrt.");
+                      }
+                    },
+                    onPaste: (e) => {
+                      const pasted = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+                      if (/\s/.test(pasted)) {
+                        e.preventDefault();
+                        const firstWord = pasted.replace(/^\s+/, "").split(/\s+/)[0].slice(0, 30);
+                        e.target.value = firstWord;
+                        state.studentWordInput = firstWord;
+                        showWordNotice("Nur ein Wort erlaubt – Text nach dem Leerzeichen wurde entfernt.");
+                      }
+                    },
                     onInput: (e) => {
-                      state.studentWordInput = e.target.value;
-                      if (state.studentWordError && !/\s/.test(e.target.value.trim())) {
+                      const raw = e.target.value;
+                      const trimmedStart = raw.replace(/^\s+/, "");
+                      if (/\s/.test(trimmedStart)) {
+                        const firstWord = trimmedStart.split(/\s+/)[0].slice(0, 30);
+                        e.target.value = firstWord;
+                        state.studentWordInput = firstWord;
                         state.studentWordError = "";
+                        showWordNotice("Nur ein Wort erlaubt – alles ab dem Leerzeichen wurde entfernt.");
+                      } else {
+                        if (raw !== trimmedStart) {
+                          e.target.value = trimmedStart;
+                        }
+                        state.studentWordInput = trimmedStart.slice(0, 30);
+                        state.studentWordError = "";
+                        showWordNotice("");
                       }
                     }
-                  })
+                  }),
+                  el("div", { id: "student-word-notice", class: "input-notice", role: "status", "aria-live": "polite" })
                 ),
                 state.studentWordError ? el("div", { class: "callout callout-danger", role: "alert", text: state.studentWordError }) : null,
                 el("button", {
@@ -4116,23 +4865,27 @@
             )
           );
         } else {
-          // Revealed / Finished
+          // Revealed / Finished (Gewinner erst nach Ende der Drehung zeigen!)
+          const showResolvedWinner = Boolean(round.winning_word && !hideWinner);
           bodyContent = el("div", { class: "stack" },
-            renderSentenceBox(round, { isStudent: true, showBlank: !round.winning_word }),
-            (round.mode === "hallucination" && round.hallucination_revealed) ? renderHallucinationBanner(round) : null,
-            round.winning_word ? el("div", { class: "winner-callout" },
+            renderSentenceBox(round, { isStudent: true, showBlank: !showResolvedWinner, hideLastToken: hideWinner }),
+            (round.mode === "hallucination" && round.hallucination_revealed && showResolvedWinner) ? renderHallucinationBanner(round) : null,
+            showResolvedWinner ? el("div", { class: "winner-callout" },
               el("div", {},
                 el("div", { class: "meta-line", text: round.mode === "temp_high" ? "Vom Zufallsrad gezogen" : "Gewähltes nächstes Wort" }),
                 el("div", { class: "winner-word-big", text: round.winning_word })
               ),
               el("div", { class: "meta-line tabular", text: me.last_delta > 0 ? `Du hast +${me.last_delta} Punkt(e) erhalten!` : "Diesmal +0 Punkte" })
-            ) : el("div", { class: "callout callout-info", text: "Die Lehrkraft dreht gleich das Zufallsrad …" }),
+            ) : el("div", {
+              class: "callout callout-info",
+              text: hideWinner ? "Das Zufallsrad dreht sich …" : "Die Lehrkraft dreht gleich das Zufallsrad …"
+            }),
             round.mode === "temp_high" ? el("section", { class: "panel" }, renderWheelSection(round, false)) : null,
             el("section", { class: "panel stack-sm" },
               el("h2", { class: "panel-title", text: "Wahrscheinlichkeitsverteilung der Klasse" }),
-              renderDistribution(round, room)
+              renderDistribution(round, room, hideWinner)
             ),
-            snap.room.show_leaderboard ? renderLeaderboardPanel(snap.leaderboard, room, false) : null
+            snap.room.show_leaderboard ? renderLeaderboardPanel(snap.leaderboard, room, false, hideWinner) : null
           );
         }
 
@@ -4359,8 +5112,8 @@
           ? document.activeElement.selectionEnd
           : null;
 
-        // Im Polling nicht neu bauen, wenn Lehrkraft gerade im Satzanfang-Feld tippt
-        if (!force && (activeId === "composer-prompt" || activeId === "student-word-input")) {
+        // Im Polling nicht neu bauen, wenn gerade in einem Textfeld getippt wird
+        if (!force && (activeId === "composer-prompt" || activeId === "student-word-input" || activeId === "mod-search-input")) {
           return;
         }
 
@@ -4368,7 +5121,9 @@
 
         const root = document.getElementById("app-root");
         root.innerHTML = "";
-        if (state.view === "teacher") {
+        if (state.view === "moderation") {
+          root.appendChild(renderModerationTabView());
+        } else if (state.view === "teacher") {
           root.appendChild(renderTeacherView());
         } else if (state.view === "student") {
           root.appendChild(renderStudentView());
@@ -4417,6 +5172,45 @@
 
       function restoreSession() {
         try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("view") === "moderation") {
+            state.isModerationTab = true;
+            state.view = "moderation";
+            const urlRoom = (params.get("room") || "").trim().toUpperCase();
+            if (urlRoom) state.teacherFormCode = urlRoom;
+
+            // 1) Einmalige Sitzungs-Übergabe aus dem Haupt-Tab lesen & sofort löschen
+            const hRaw = localStorage.getItem(MOD_HANDOFF_KEY);
+            if (hRaw) {
+              localStorage.removeItem(MOD_HANDOFF_KEY);
+              const h = JSON.parse(hRaw);
+              if (h && h.roomCode && h.teacherPin && Number(h.expiresAt) > Date.now() && (!urlRoom || h.roomCode === urlRoom)) {
+                state.role = "teacher";
+                state.roomCode = h.roomCode;
+                state.teacherPin = h.teacherPin;
+                state.beamerMode = false;
+                saveTeacherSession();
+                startPolling();
+                return;
+              }
+            }
+
+            // 2) Reload im eigenen Moderations-Tab über sessionStorage wiederherstellen
+            const tRawMod = sessionStorage.getItem(TEACHER_SESSION_KEY);
+            if (tRawMod) {
+              const t = JSON.parse(tRawMod);
+              if (t && t.roomCode && t.teacherPin && (!urlRoom || t.roomCode === urlRoom)) {
+                state.role = "teacher";
+                state.roomCode = t.roomCode;
+                state.teacherPin = t.teacherPin;
+                state.beamerMode = false;
+                startPolling();
+                return;
+              }
+            }
+            return;
+          }
+
           const tRaw = sessionStorage.getItem(TEACHER_SESSION_KEY);
           if (tRaw) {
             const t = JSON.parse(tRaw);
